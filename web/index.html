@@ -143,14 +143,14 @@ nav.onglets button.actif{background:var(--accent);color:var(--on-accent);font-we
 .mois-recap{display:flex;flex-direction:column;gap:12px}
 .mois-km{display:flex;align-items:baseline;gap:10px}
 .mois-km>span:last-child{font-size:14px;color:var(--text-3)}
-.mois-barre{position:relative;padding:20px 0}
-.mb-piste{height:10px;border-radius:5px;background:var(--control);overflow:hidden}
-.mb-piste i{display:block;height:100%;border-radius:5px;background:var(--accent)}
-.mb-trait{position:absolute;top:16px;width:2px;height:18px;margin-left:-1px;border-radius:1px;background:var(--text)}
-.mb-et,.mb-0,.mb-fin{position:absolute;font-size:11.5px;white-space:nowrap}
-.mb-et{top:0;color:var(--text-3)}
-.mb-0{left:0;bottom:0;color:var(--faint)}
-.mb-fin{right:0;bottom:0;color:var(--muted)}
+.mb2-liste{display:flex;flex-direction:column;gap:9px;padding-top:2px}
+.mb2{display:grid;grid-template-columns:78px 1fr 62px;align-items:center;gap:10px}
+.mb2-nom{font-size:13.5px;color:var(--text-2)}
+.mb2-piste{height:10px;border-radius:5px;background:var(--control);overflow:hidden}
+.mb2-piste i{display:block;height:100%;border-radius:5px;background:var(--accent)}
+.mb2.avant .mb2-piste i{background:var(--text-3)}
+.mb2 b{font-family:var(--cond);font-weight:700;font-size:16px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mb2.avant b{color:var(--text-3)}
 .pf{display:flex;align-items:baseline;gap:8px}
 .pf-v{font-size:32px}
 .pf-t{font-size:15px;font-weight:600;color:var(--text-2)}
@@ -432,13 +432,13 @@ svg text{font-family:"Barlow",system-ui,sans-serif}
 <div id="calque"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="logic.js?v=114"></script>
+<script src="logic.js?v=115"></script>
 <script src="record-man.js?v=1"></script>
 <script src="mra-cheer.js?v=1"></script>
 <script src="app/reglages.js?v=1"></script>
 <script src="app/donnees.js?v=3"></script>
-<script src="app/calculs.js?v=2"></script>
+<script src="app/calculs.js?v=3"></script>
 <script src="app/composants.js?v=3"></script>
-<script src="app/app.js?v=6"></script>
+<script src="app/app.js?v=7"></script>
 </body>
 </html>

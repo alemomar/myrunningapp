@@ -31,6 +31,14 @@ const Calc = (() => {
     };
   }
   const estCourse = (s) => RUNNING_RUN_TYPES.includes(s.type) && s.stats && s.dist > 0 && s.allure > 0;
+  // Doublon Whoop (26/11, course d'Omar du 24/11) : quand la montre tarde à remonter sur l'iPhone, la séance repérée par le
+  // Whoop part seule (0 km), puis celle de la montre arrive à côté. Une sortie sans distance recouverte au moins à moitié par
+  // une sortie avec distance est la même séance : on ne garde que celle de la montre (l'autre reste dans la base).
+  function sansDoublons(sorties) {
+    const avecKm = sorties.filter((s) => s.dist > 0 && !s.manuel);
+    const recouvre = (s, o) => Math.min(s.ts + s.dur * 1000, o.ts + o.dur * 1000) - Math.max(s.ts, o.ts) >= s.dur * 500;
+    return sorties.filter((s) => s.manuel || s.dist > 0 || !(s.dur > 0) || !avecKm.some((o) => o.id !== s.id && recouvre(s, o)));
+  }
 
   // Montres peu détaillées (29/10, question d'Omar sur Garmin) : Garmin n'envoie à Apple Santé qu'un cœur toutes les 2 min et
   // une allure toutes les ~10 min. La courbe et les zones ne sont alors pas fiables, mais le cœur moyen de la sortie l'est.
@@ -1033,5 +1041,7 @@ const Calc = (() => {
     // Révisions du 29/10
     repartir, partsZones, serieCourbe, niveauCourbes, niveauSerie, coeurMoyenOk, coeurZonesOk, allureDetaillee, intervalleCoeur, detailMontre, commeGarmin,
     // Révisions du 2 nov.
-    positionKm };
+    positionKm,
+    // Retours d'Omar du 26/11
+    sansDoublons };
 })();

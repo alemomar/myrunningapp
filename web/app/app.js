@@ -26,7 +26,7 @@
   const TYPES_COURSE = ["Sortie facile", "Longue", "Tempo", "Seuil", "Fractionné", "Compétition"], TYPES_AUTRES = ["Marche", "Renfo", "Autre"];
   const nomType = (t) => (t === "Sortie facile" ? "Facile" : t);
   function recalculer() {
-    etat.sorties = etat.brutes.map(Calc.versSortie).filter((s) => !Number.isNaN(s.ts)).sort((a, b) => a.ts - b.ts);
+    etat.sorties = Calc.sansDoublons(etat.brutes.map(Calc.versSortie).filter((s) => !Number.isNaN(s.ts))).sort((a, b) => a.ts - b.ts);
     etat.courses = etat.sorties.filter(Calc.estCourse);
     etat.zones = Calc.zonesAllure(etat.profil, etat.sorties, maintenant());
     // Sorties au type douteux (D109) : courtes, ou nettement plus rapides que d'habitude, jamais vérifiées.
@@ -677,12 +677,13 @@
     // La phrase dit seulement où tu en es (les chiffres sont dessous) : à 0,5 km près « comme », jusqu'à 3 km « un peu ».
     const phrase = !a.n ? "" : c.km > a.km ? `Déjà plus de km qu'en ${moisAvant}.` : Math.abs(ecart) < 0.5 ? `Comme en ${moisAvant} à la même date.`
       : `${Math.abs(ecart) <= 3 ? "Un peu en" : "En"} ${ecart > 0 ? "avance" : "retard"} sur ${moisAvant} à la même date.`;
-    const pc = (v) => Math.min(100, v / Math.max(a.km, c.km, 0.1) * 100), xm = pc(md);
-    // L'étiquette du trait reste dans la carte : centrée sur le trait, poussée vers l'intérieur près des bords.
-    const decal = xm < 15 ? xm / 15 * 50 : xm > 85 ? 50 + (xm - 85) / 15 * 50 : 50;
-    const barre = a.n ? `<div class="mois-barre"><span class="mb-et" style="left:${xm.toFixed(1)}%;transform:translateX(-${decal.toFixed(0)}%)">${esc(U.jourMois(m.memeDate))} : ${U.kmTxt(md)}</span>
-        <div class="mb-piste"><i style="width:${pc(c.km).toFixed(1)}%"></i></div><span class="mb-trait" style="left:${xm.toFixed(1)}%"></span>
-        <span class="mb-0">0</span><span class="mb-fin">${esc(moisAvant)} : ${U.kmTxt(a.km)} km</span></div>` : "";
+    // 26/11 (retour d'Omar, « on ne comprend pas ») : deux barres sur la même échelle, ce mois-ci et le mois d'avant à la même
+    // date (« au 26 du mois »), au lieu d'une barre du mois d'avant entier avec un trait.
+    const jour = new Date(now).getDate(), memeJour = new Date(m.memeDate).getDate() === jour;
+    const pc = (v) => Math.min(100, v / Math.max(md, c.km, 0.1) * 100), maj = (x) => x.replace(/^./, (y) => y.toUpperCase());
+    const ligneB = (nom, km, cls) => `<div class="mb2${cls}"><span class="mb2-nom">${esc(maj(nom))}</span><div class="mb2-piste"><i style="width:${pc(km).toFixed(1)}%"></i></div><b>${U.kmTxt(km)} km</b></div>`;
+    const barre = a.n ? `<div class="mb2-liste" aria-label="Kilomètres au ${jour} du mois"><span class="sur">${memeJour ? `Au ${jour} du mois` : "À la même date"}</span>
+        ${ligneB(nomMois, c.km, "")}${ligneB(moisAvant, md, " avant")}</div>` : "";
     const ton = pz && (pz.facilePct >= R.repereFacilePct ? "bon" : pz.facilePct >= R.moisFacileMinPct ? "presque" : "attention");
     return `<section class="carte aeree" aria-label="Ton mois"><span class="sur">Ton mois · ${esc(nomMois)}</span>
       <div class="mois-recap">${phrase ? `<div class="lead">${esc(phrase)}</div>` : ""}
@@ -775,11 +776,13 @@
     let h = `<div class="det-haut"><button type="button" class="rond" data-retour aria-label="Retour">${ic("retour", 18)}</button><b class="det-date">${dateDetail(s.ts)}</b>
         <button type="button" class="rond" data-feuille="menu-sortie" data-id="${esc(s.id)}" aria-label="Plus d'actions">${ic("menu", 18)}</button></div>
       <section class="det-chiffres" aria-label="Ta sortie">${U.num(U.kmTxt(s.dist), "km", "n88")}
-        <div class="det-3">${col(fmtDur(s.dur), "", "durée")}${col(U.allure(s.allure), "/km", "allure", sousAllure)}${s.fc ? col(Math.round(s.fc), "bpm", "cœur moy.", sousCoeur) : ""}</div></section>
-      <div class="reglages">${reglageLigne(`data-feuille="type" data-id="${esc(s.id)}" aria-label="Changer le type de cette sortie"`, "Type de sortie", `<i style="background:${U.couleurType(lib)}"></i>${esc(nomType(lib))}`, "Changer")}
-        ${reglageLigne(`data-feuille="ressenti" data-id="${esc(s.id)}" aria-label="${res != null ? "Changer" : "Noter"} ton ressenti"`, "Ressenti", res != null ? `${res}/10 · ${esc(cran.mot)}` : "", res != null ? "Changer" : `<span class="citron">Noter</span>`)}</div>`;
-    if (!manuel) h += allureParKmHTML(s, lib, ks) + coeurCarte(s, v, lib, pd, ks);
+        <div class="det-3">${col(fmtDur(s.dur), "", "durée")}${col(U.allure(s.allure), "/km", "allure", sousAllure)}${s.fc ? col(Math.round(s.fc), "bpm", "cœur moy.", sousCoeur) : ""}</div></section>`;
+    // 26/11 (retour d'Omar) : le cœur (courbe et zones) tout de suite sous les chiffres, puis l'allure par km ; le type et le
+    // ressenti passent en bas.
+    if (!manuel) h += coeurCarte(s, v, lib, pd, ks) + allureParKmHTML(s, lib, ks);
     else h += `<div class="cap" style="padding:0 4px">Saisie à la main : pas de courbe, de zones ni d'allure par km. Le bilan s'appuie sur ton allure.</div>`;
+    h += `<div class="reglages">${reglageLigne(`data-feuille="type" data-id="${esc(s.id)}" aria-label="Changer le type de cette sortie"`, "Type de sortie", `<i style="background:${U.couleurType(lib)}"></i>${esc(nomType(lib))}`, "Changer")}
+        ${reglageLigne(`data-feuille="ressenti" data-id="${esc(s.id)}" aria-label="${res != null ? "Changer" : "Noter"} ton ressenti"`, "Ressenti", res != null ? `${res}/10 · ${esc(cran.mot)}` : "", res != null ? "Changer" : `<span class="citron">Noter</span>`)}</div>`;
     return h;
   }
   // Encadré sous la courbe (26a) : une case par chiffre, l'étiquette en petites capitales.
@@ -799,12 +802,13 @@
     const cases = [caseFc("FC max", s.fcMax ? Math.round(s.fcMax) : "—", s.fcMax ? "bpm" : "")];
     if (facile && der) cases.push(caseFc("Dérive", der.pct, "%", `<span class="${der.pct > R.repereDerivePct ? "violet" : "citron"}">${esc(DRIFT_LABELS[der.state].toLowerCase())}</span>`));
     else if (pd && pd.fc && pd.zone >= 2) cases.push(caseFc(Calc.ZONE_A[pd.zone], Math.round(pd.fc), "bpm", v.cle === "premiere" ? "point de départ" : tFc && tFc.habitude ? `habitude ${esc(tFc.habitude)}` : ""));
-    // Temps par zone (23b) : le chiffre du verdict en tête (la somme exacte des zones) et sa pastille, puis une ligne par zone avec
-    // sa plage en bpm. Plus d'allure par zone (elle reste dans Progression) ni d'encadré de conseil.
+    // Temps par zone (23b) : une ligne par zone avec sa plage en bpm. Plus d'allure par zone (elle reste dans Progression) ni
+    // d'encadré de conseil. 26/11 (retour d'Omar, « ça surcharge ») : plus de ligne de tête « 30 % en zone 4 sur les blocs ·
+    // presque », pour aucun type : le verdict est dans le bilan.
     let zones = "";
     if (zs) {
-      const vr = Calc.verdictRepartition(lib, zs, null, s), pz = Calc.partsZones(zs.secs);
-      zones = `<div class="filet"></div><div class="liste-zones">${vr ? U.zTete(vr.tete.pct, vr.tete.txt, vr.ton, vr.mot) : U.zTete(pz.facilePct, "en zones 1-2")}${U.zlignes(pz.pcts, U.plagesBpm(zs.defs))}
+      const pz = Calc.partsZones(zs.secs);
+      zones = `<div class="filet"></div><div class="liste-zones">${U.zlignes(pz.pcts, U.plagesBpm(zs.defs))}
         ${Calc.coeurFiable(s) ? "" : `<div class="cap">Ta montre mesure ton cœur toutes les ${toutesLes(Calc.intervalleCoeur(s) || 120)}.</div>`}</div>`;
     }
     return `<section class="carte"><div class="carte-tete"><h2>Cœur</h2>${info("coeur")}</div>${U.courbeCoeur(s, defs, ks)}

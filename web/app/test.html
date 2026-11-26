@@ -37,10 +37,10 @@ window.__appels = []; window.__ecrit = null;
 })();
 </script>
 <script src="../config.js"></script>
-<script src="../logic.js?v=114"></script>
+<script src="../logic.js?v=115"></script>
 <script src="reglages.js?v=1"></script>
 <script src="donnees.js?v=3"></script>
-<script src="calculs.js?v=2"></script>
+<script src="calculs.js?v=3"></script>
 <script>
 (async () => {
   const res = [];
@@ -300,6 +300,13 @@ window.__appels = []; window.__ecrit = null;
 
   const vF = Calc.verdict(sgG, [sgG, Calc.versSortie(Calc.commeGarmin({ ...ligG, id: "gr2", start_date: iso(NOW - 7 * JOUR) }))], {});
   ok(vF.cle === "aNoter" && vF.titre === "Note ton ressenti", "Garmin : un fractionné sans allure détaillée n'est pas jugé « plus lent » sur son allure moyenne → « Note ton ressenti »");
+
+  // Retours d'Omar du 26/11 : le doublon Whoop (0 km, recouvert par la course de la montre) disparaît ; l'allure s'arrondit juste.
+  const ligne = (id, ts, km, sec, at) => Calc.versSortie({ id, start_date: iso(ts), type: "EF", apple_type: at || "Running", distance_km: km, duration_sec: sec, include_in_stats: true });
+  const montre = ligne("w1", NOW, 4.1, 2100), whoop = ligne("wh", NOW + 60000, 0, 2160), marche = ligne("m1", NOW + 2 * 3600000, 0, 1800, "Walking");
+  const gardees = Calc.sansDoublons([montre, whoop, marche]).map((s) => s.id);
+  ok(gardees.join() === "w1,m1", "Doublon Whoop : la course à 0 km recouverte par celle de la montre disparaît ; une marche à 0 km seule reste (" + gardees.join() + ")");
+  ok(fmtKmPace(419.6) === "7'00" && fmtKmPace(359.4) === "5'59" && fmtKmPace(420) === "7'00", "Allure : 6 min 59,6 s s'écrit 7'00, jamais 6'60 (" + fmtKmPace(419.6) + ")");
 
   const nOk = res.filter((r) => r.ok).length, nKo = res.length - nOk;
   document.getElementById("bilan").innerHTML = `<b class="${nKo ? "ko" : "ok"}">${nOk} passés, ${nKo} échoués</b>`;

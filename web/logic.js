@@ -3327,7 +3327,7 @@ function validateManualRun(input, todayStr){
   if(!errors.length && running){
     const paceSec = durationMin*60/distKm;
     if(paceSec<150 || paceSec>1200){
-      const m = Math.floor(paceSec/60), s = Math.round(paceSec%60);
+      const t = Math.round(paceSec), m = Math.floor(t/60), s = t%60;
       warnings.push(`${String(distKm).replace(".",",")} km en ${Math.round(durationMin)} min, ça fait ${m}'${String(s).padStart(2,"0")}"/km : ces chiffres sont-ils bons ?`);
     }
   }
@@ -4172,7 +4172,8 @@ function kmSplits({ paceSeries, distanceKm, durationSec, type }){
   return { kms, partial, avg:Math.round(t/km), fastest, slowest };
 }
 function kmOrdinal(i){ return i===0 ? "1er" : `${i+1}e`; }
-function fmtKmPace(s){ return `${Math.floor(s/60)}'${String(Math.round(s%60)).padStart(2,"0")}`; }
+// Arrondi à la seconde AVANT de couper en minutes (26/11, capture d'Omar) : 6 min 59,6 s donne 7'00, jamais 6'60.
+function fmtKmPace(s){ const t = Math.round(s); return `${Math.floor(t/60)}'${String(t%60).padStart(2,"0")}`; }
 function kmSplitsMessage(m){
   if(!m) return "";
   const k = m.kms, n = k.length, mean = (a) => a.reduce((x,v)=>x+v,0)/a.length;
