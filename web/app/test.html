@@ -40,7 +40,7 @@ window.__appels = []; window.__ecrit = null;
 <script src="../logic.js?v=115"></script>
 <script src="reglages.js?v=1"></script>
 <script src="donnees.js?v=3"></script>
-<script src="calculs.js?v=3"></script>
+<script src="calculs.js?v=4"></script>
 <script>
 (async () => {
   const res = [];
@@ -307,6 +307,16 @@ window.__appels = []; window.__ecrit = null;
   const gardees = Calc.sansDoublons([montre, whoop, marche]).map((s) => s.id);
   ok(gardees.join() === "w1,m1", "Doublon Whoop : la course à 0 km recouverte par celle de la montre disparaît ; une marche à 0 km seule reste (" + gardees.join() + ")");
   ok(fmtKmPace(419.6) === "7'00" && fmtKmPace(359.4) === "5'59" && fmtKmPace(420) === "7'00", "Allure : 6 min 59,6 s s'écrit 7'00, jamais 6'60 (" + fmtKmPace(419.6) + ")");
+
+  // Retour d'Omar du 26/11 (2) : le Seuil part du type de la séance, à l'allure de ses moments de seuil (cœur en zone 4 ou 5,
+  // réunies : un cœur qui passe de l'une à l'autre ne coupe pas le bloc). Une sortie facile avec les mêmes blocs ne compte pas.
+  const bordZ45 = [[1500, pEndu, 140], ...Array.from({ length: 8 }, (_, i) => [500, pSeuil, i % 2 ? 180 : 172]), [1000, pEndu, 140]];
+  const sS1 = serieSortie("sS1", NOW - 3 * JOUR, "Seuil", bordZ45), sE1 = serieSortie("sE1", NOW - 4 * JOUR, "EF", bordZ45);
+  const eS = Calc.alluresParEffort([sS1, sE1], NOW, 3, z, defs).find((e) => e.cle === "seuil");
+  ok(eS.parSeance && eS.points.length === 1 && Math.abs(eS.points[0].v - pSeuil) <= 3,
+    "Seuil : une mesure par séance classée Seuil, à l'allure de ses moments de seuil, même avec un cœur entre zones 4 et 5 (" + eS.points.map((p) => fmtKmPace(p.v)).join() + " pour " + fmtKmPace(pSeuil) + ")");
+  const nsS = Calc.niveauSerie({ ...eS, premiere: eS.points[0] }, NOW, 1);
+  ok(nsS.parSeance && nsS.serie.length === 1 && nsS.serie[0].ts === sS1.ts, "Seuil : la courbe a un point par séance, à sa date");
 
   const nOk = res.filter((r) => r.ok).length, nKo = res.length - nOk;
   document.getElementById("bilan").innerHTML = `<b class="${nKo ? "ko" : "ok"}">${nOk} passés, ${nKo} échoués</b>`;

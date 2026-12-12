@@ -537,6 +537,14 @@ const Calc = (() => {
     });
     return o.map((a) => ({ sec: a.sec, allure: a.m > 0 ? a.sec / (a.m / 1000) : null }));
   }
+  // Allure de travail d'une séance Seuil (26/11, décision d'Omar : « uniquement les moments de seuil », jamais l'allure
+  // moyenne) : les blocs où le cœur est au-dessus de la zone 3, zones 4 et 5 réunies, pour qu'un cœur à la limite des deux
+  // (175-180 bpm le 26/11) ne coupe pas les blocs. Même règle de blocs qu'au-dessus (90 s au moins, 30 premières s retirées).
+  function allureTravailSeuil(s, z, defs, reg) {
+    if (!defs || defs.length < 4) return null;
+    const a = allureParEffort(s, z, [defs[0], defs[1], defs[2], { ...defs[3], max: Infinity }], reg);
+    return a && a[3].sec > 0 ? a[3].allure : null;
+  }
   // Tes allures par effort : EF, Tempo, Seuil (allure tenue cœur en zone 2, 3, 4) et Fractionné (allure de travail des blocs
   // d'effort de tes fractionnés, calcul de l'app : saisie à la main, sinon blocs de la montre, sinon blocs repérés à l'allure).
   // `ilYaMois` : la comparaison se fait avec la même fenêtre il y a 3, 6 ou 12 mois (la période choisie).
@@ -553,8 +561,13 @@ const Calc = (() => {
         avant: vAvant != null ? Math.round(vAvant) : null,   // la même fenêtre il y a 3 mois (ou la période choisie) : « 7'04 → 7'12 »
         ecart: maintenant != null && vAvant != null ? Math.round(vAvant) - Math.round(maintenant) : null, n: now.length };   // écart des valeurs affichées
     };
-    const liste = efforts.map((e) => ({ ...e, detail: defs ? `cœur en ${e.zone} · ${defs[e.k - 1].max + 1} à ${defs[e.k].max} bpm` : `cœur en ${e.zone}`,
-      ...resume(parSortie.filter((x) => x.a[e.k].sec >= r.effortMinSec[e.k]).map((x) => ({ ts: x.ts, v: x.a[e.k].allure })), r.effortMinSorties) }));
+    // 26/11 (Omar : « il faut partir du statut de la course ») : le Seuil = tes courses classées « Seuil », une mesure par
+    // séance, à l'allure de travail de ses moments de seuil (allureTravailSeuil). Facile et Tempo restent lus au cœur.
+    const seuil = defs ? recents.filter((s) => s.type === "Seuil").map((s) => ({ ts: s.ts, v: allureTravailSeuil(s, z, defs, r) })).filter((p) => p.v) : [];
+    const liste = efforts.map((e) => (e.cle === "seuil"
+      ? { ...e, parSeance: true, detail: "tes séances Seuil · cœur en zone 4 ou 5", ...resume(seuil, r.effortMinSorties) }
+      : { ...e, detail: defs ? `cœur en ${e.zone} · ${defs[e.k - 1].max + 1} à ${defs[e.k].max} bpm` : `cœur en ${e.zone}`,
+        ...resume(parSortie.filter((x) => x.a[e.k].sec >= r.effortMinSec[e.k]).map((x) => ({ ts: x.ts, v: x.a[e.k].allure })), r.effortMinSorties) }));
     // 29/10 : sans allure détaillée (Garmin : une mesure toutes les ~10 min), l'allure des blocs serait fausse : pas de mesure.
     const frac = recents.filter((s) => s.type === "Fractionné" && (s.fracWorkManual || allureDetaillee(s, r))).map((s) => {
       const ip = getIntervalPaces({ paceSeries: s.pace, lapMarkers: s.lapMarkers, fracWorkManual: s.fracWorkManual, fracRecoveryManual: s.fracRecoveryManual });
@@ -990,6 +1003,12 @@ const Calc = (() => {
     const k = Math.floor(mois * MOIS_J / 7), debut = nowTs - k * SEM;
     const dans = e.points.filter((p) => p.ts > debut && p.ts <= nowTs);
     if (!dans.length) return { n: 0, valeur: null, serie: [], ecart: null };
+    // Seuil (26/11) : un point par séance, à sa date, sans moyenne glissante ; l'écart va de la 1re à la dernière séance.
+    if (e.parSeance) {
+      const ecart = dans.length >= 2 ? Math.round(dans[0].v) - Math.round(dans[dans.length - 1].v) : null;
+      return { n: dans.length, valeur: Math.round(med(dans.map((p) => p.v))), serie: dans.map((p) => ({ ts: p.ts, v: p.v })), ecart, parSeance: true, debut,
+        tronquee: dans[0].ts > debut + SEM, nouveau: !!e.premiere && e.premiere.ts > debut, depuisTs: dans[0].ts, derniere: dans[dans.length - 1] };
+    }
     const serie = serieCourbe(e.points, nowTs, mois, "semaine", e.maintenant != null ? { fin: e.maintenant, min: e.min || 1 } : { min: e.min || 1 });
     const pleins = serie.filter((p) => p.v != null), ecart = pleins.length >= 2 ? Math.round(pleins[0].v) - Math.round(pleins[pleins.length - 1].v) : null;
     return { n: dans.length, valeur: Math.round(med(dans.map((p) => p.v))), serie, ecart, tronquee: !serie.length || serie[0].ts > debut,

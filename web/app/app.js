@@ -641,8 +641,9 @@
       else if (sel.cle === "ef" && sel.manque > 0) vide = `Encore ${sel.manque} ${sel.manque > 1 ? n.des : n.un} sur 4 semaines pour mesurer ton allure.`;
       else if (sel.derniere) vide = `Pas de ${n.de} sur ${per} mois. Ta dernière séance : ${fmtKmPace(sel.derniere.v)} /km, le ${U.jourMois(sel.derniere.ts).replace(/\.?$/, ".")}`;
       else vide = `Pas encore de ${n.un}.`;
-    } else if (ns.serie.filter((p) => p.v != null).length < 2) vide = "Ta courbe apparaît dès 2 semaines de séances.";
-    const courbe = !vide ? U.dessinCourbe(ns.serie, { couleur: coul, rapideEnHaut: true, fmt: fmtKmPace, padMin: 6, axe: "dates", h: 104, label: n.titre }).svg : "";
+    } else if (ns.serie.filter((p) => p.v != null).length < 2) vide = ns.parSeance ? "Ta courbe apparaît dès ta 2e séance au seuil." : "Ta courbe apparaît dès 2 semaines de séances.";
+    // Seuil (26/11) : un point par séance, placé à sa date sur la période.
+    const courbe = !vide ? U.dessinCourbe(ns.serie, { couleur: coul, rapideEnHaut: true, fmt: fmtKmPace, padMin: 6, axe: "dates", h: 104, label: n.titre, parDate: ns.parSeance ? [ns.debut, now] : null }).svg : "";
     const pers = [1, 2, 3].map((p) => `<button type="button" data-niv-per="${p}" class="${p === per ? "actif" : ""}" aria-pressed="${p === per}">${p} mois</button>`).join("");
     const tuiles = liste.filter((e) => e !== sel).map((e) => { const ge = ecartDe(e), v = ge.ns.valeur;
       return `<button type="button" class="niv-tuile" data-niv-sel="${e.cle}" aria-label="${esc(`${NIV[e.cle].nom} sur ${per} mois : ${v != null ? fmtKmPace(v) : "pas de séance"}, ${ge.txt}. Afficher en grand`)}">
@@ -1297,7 +1298,7 @@
     bilan: ["Comment on fait ton bilan", "On compare ton cœur sur les passages à la même allure, sur tes 6 dernières semaines (12 s'il le faut). Sans cœur fiable : ton allure et ton ressenti. Rien à comparer : la sortie devient ton point de départ."],
     coeur: ["Tes zones cardio", null],
     "allure-facile": ["Ton allure facile", "Chaque sortie facile est ramenée à ton cœur habituel en facile : on voit si tu cours plus vite pour le même effort. La valeur : tes 4 dernières semaines. La courbe : un point par mois (par semaine sur 3 mois) sur la période choisie, pointillé = ton point de départ."],
-    efforts: ["Tes allures par effort", "L'allure que tu tiens quand ton cœur est en zone 3 (Tempo) ou 4 (Seuil), même au milieu d'une sortie. Fractionné : l'allure de tes blocs d'effort."],
+    efforts: ["Tes allures par effort", "Tempo : l'allure que tu tiens quand ton cœur est en zone 3, même au milieu d'une sortie. Seuil : tes séances classées Seuil, à l'allure de leurs moments de seuil (cœur en zone 4 ou 5). Fractionné : l'allure de tes blocs d'effort."],
     croisements: ["Les croisements", "Allure × régularité : ton allure facile les semaines où tu cours 2 fois ou plus, face aux semaines à une sortie. Allure × ressenti : comment tu ressens tes sorties faciles, d'un mois à l'autre."],
     "coeur-facile": ["Ton cœur en sortie facile", "Le cœur moyen de tes sorties faciles au cœur fiable. Courbe : un point par mois (par semaine sur 3 mois)."],
     derive: ["La dérive cardiaque", "De combien ton cœur monte entre la 1re et la 2e moitié d'une sortie facile d'au moins 40 min à allure régulière. Sous 5 % : ton endurance tient."],
@@ -1518,6 +1519,38 @@
     if (e.key === "Escape") { fermerCalque(); return; }
     const g = e.target.closest && e.target.closest("[data-go][role=link]"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); location.hash = g.getAttribute("data-go"); }
   });
+  /* Retour par glissement (26/11, demande d'Omar) : dans l'app iPhone, glisser depuis le bord gauche vers le centre fait comme
+     la flèche de retour de l'écran. La page suit le doigt ; au-delà d'un tiers de l'écran, ou d'un geste rapide, on revient en
+     arrière, sinon elle reprend sa place. Safari et Android ont déjà ce geste : seulement dans l'app, pour ne pas reculer 2 fois. */
+  const boutonRetour = () => document.querySelector("#app [data-retour], #app .retour-ligne [data-go]");
+  let glisse = null;
+  const remettre = () => { const app = document.getElementById("app"); app.style.transition = ""; app.style.transform = ""; };
+  if (natif) {
+    document.addEventListener("touchstart", (e) => {
+      const t = e.touches[0];
+      glisse = e.touches.length === 1 && t.clientX <= 24 && !document.getElementById("calque").innerHTML && boutonRetour() ? { x0: t.clientX, y0: t.clientY, t0: Date.now(), dx: 0, actif: false } : null;
+    }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (!glisse) return;
+      const t = e.touches[0], dx = t.clientX - glisse.x0, dy = t.clientY - glisse.y0;
+      if (!glisse.actif) { if (Math.abs(dy) > 10 && Math.abs(dy) > dx) { glisse = null; return; } if (dx < 10) return; glisse.actif = true; }
+      e.preventDefault();
+      glisse.dx = Math.max(0, dx);
+      const app = document.getElementById("app"); app.style.transition = "none"; app.style.transform = `translateX(${glisse.dx}px)`;
+    }, { passive: false });
+    const lacher = () => {
+      const g = glisse; glisse = null;
+      if (!g || !g.actif) return;
+      const app = document.getElementById("app"), w = window.innerWidth, vite = g.dx / Math.max(Date.now() - g.t0, 1) > 0.5;
+      app.style.transition = "transform .2s ease-out";
+      if (g.dx < w / 3 && !(vite && g.dx > 40)) { app.style.transform = ""; return; }
+      app.style.transform = `translateX(${w}px)`;
+      // L'écran d'avant s'affiche au changement d'adresse ; la page ne revient qu'à ce moment-là (sinon, après 0,6 s).
+      setTimeout(() => { const b = boutonRetour(); window.addEventListener("hashchange", remettre, { once: true }); setTimeout(remettre, 600); if (b) b.click(); else remettre(); }, 200);
+    };
+    document.addEventListener("touchend", lacher);
+    document.addEventListener("touchcancel", lacher);
+  }
   window.addEventListener("hashchange", () => {
     fermerCalque(); etat.nivSel = "ef"; etat.nivPer = 3;   // Ton niveau : rien n'est mémorisé
     const vue = (location.hash || "").split("/")[1];

@@ -158,7 +158,9 @@ const UI = (() => {
     const W = 326, H = o.h || 118, HAUT = 28, BAS = 24, n = serie.length, c = o.couleur, fmt = o.fmt || ((v) => String(Math.round(v)));
     const vs = vals.map((p) => p.v).concat(o.repere ? [o.repere.v] : []), lo = Math.min(...vs), hi = Math.max(...vs);
     const demi = Math.max((hi - lo) / 2, o.padMin || 1), a = (hi + lo) / 2 - demi, b = (hi + lo) / 2 + demi;
-    const X = (i) => 9 + i * (W - 18) / Math.max(n - 1, 1), Y = (v) => { const k = (v - a) / (b - a); return HAUT + (o.rapideEnHaut ? k : 1 - k) * (H - HAUT - BAS); };
+    // o.parDate = [début, fin] (Seuil, 26/11) : chaque point à sa date, au lieu d'un point par semaine régulièrement espacé.
+    const pd = o.parDate, X = pd ? (i) => 9 + Math.min(Math.max((serie[i].ts - pd[0]) / Math.max(pd[1] - pd[0], 1), 0), 1) * (W - 18) : (i) => 9 + i * (W - 18) / Math.max(n - 1, 1);
+    const Y = (v) => { const k = (v - a) / (b - a); return HAUT + (o.rapideEnHaut ? k : 1 - k) * (H - HAUT - BAS); };
     const P = serie.map((p, i) => (p.v == null ? null : [X(i), Y(p.v)]));
     const runs = []; let cur = null;
     P.forEach((q) => { if (q) { if (!cur) runs.push((cur = [])); cur.push(q); } else cur = null; });
@@ -186,7 +188,7 @@ const UI = (() => {
         <text x="${f2(xR)}" y="${f2(yR - 5)}" fill="#C9CCD0" font-size="10" font-weight="700" text-anchor="${ancre}">${esc(o.repere.label)}</text>`;
     }
     let axe = "";
-    if (o.axe === "dates") axe = `<text x="0" y="${H + 16}" fill="#5A6068" font-size="11.5">${esc(jourMois(serie[0].ts))}</text><text x="${W}" y="${H + 16}" fill="#A3A7AD" font-size="11.5" font-weight="600" text-anchor="end">cette semaine</text>`;
+    if (o.axe === "dates") axe = `<text x="0" y="${H + 16}" fill="#5A6068" font-size="11.5">${esc(jourMois(pd ? pd[0] : serie[0].ts))}</text><text x="${W}" y="${H + 16}" fill="#A3A7AD" font-size="11.5" font-weight="600" text-anchor="end">${pd ? "aujourd'hui" : "cette semaine"}</text>`;
     else {
       let dernierX = -99;
       serie.forEach((p, i) => {
@@ -197,10 +199,12 @@ const UI = (() => {
         axe += `<text x="${f2(X(i))}" y="${H + 16}" fill="${actuel ? "#F2F3F0" : "#5A6068"}" font-size="11"${actuel ? ' font-weight="700"' : ""} text-anchor="middle">${INITIALES[p.mois]}</text>`;
       });
     }
+    // Par séance : un petit rond sur chaque séance entre la première et la dernière (qui ont déjà le leur).
+    const ronds = pd ? P.slice(1, -1).filter(Boolean).map((q) => `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="3.5" fill="${c}"/>`).join("") : "";
     const svg = `<svg class="courbe11" width="100%" viewBox="0 0 ${W} ${H + 20}" role="img" aria-label="${esc(o.label || "Courbe")} : de ${esc(fmt(vals[0].v))} à ${esc(fmt(vals[vals.length - 1].v))}" style="overflow:visible">
       <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".2"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>
       <path d="M${f2(F[0])},${f2(F[1])} H${W - 2}" stroke="#3A4047" stroke-width="1.2" stroke-dasharray="2 5" fill="none"/>
-      ${rep}${aires}${trous}${traits}
+      ${rep}${aires}${trous}${traits}${ronds}
       <circle cx="${f2(F[0])}" cy="${f2(F[1])}" r="5" fill="#17191C" stroke="${c}" stroke-width="2.5"/>
       <circle cx="${f2(L[0])}" cy="${f2(L[1])}" r="6.5" fill="${c}" stroke="#17191C" stroke-width="3"/>
       <text class="cv" x="${f2(Math.max(F[0] - 4, 0))}" y="${f2(yF)}" fill="#A3A7AD" font-size="15">${esc(fmt(vals[0].v))}</text>
