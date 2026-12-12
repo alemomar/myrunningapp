@@ -40,7 +40,7 @@ window.__appels = []; window.__ecrit = null;
 <script src="../logic.js?v=115"></script>
 <script src="reglages.js?v=1"></script>
 <script src="donnees.js?v=3"></script>
-<script src="calculs.js?v=4"></script>
+<script src="calculs.js?v=5"></script>
 <script>
 (async () => {
   const res = [];
@@ -317,6 +317,17 @@ window.__appels = []; window.__ecrit = null;
     "Seuil : une mesure par séance classée Seuil, à l'allure de ses moments de seuil, même avec un cœur entre zones 4 et 5 (" + eS.points.map((p) => fmtKmPace(p.v)).join() + " pour " + fmtKmPace(pSeuil) + ")");
   const nsS = Calc.niveauSerie({ ...eS, premiere: eS.points[0] }, NOW, 1);
   ok(nsS.parSeance && nsS.serie.length === 1 && nsS.serie[0].ts === sS1.ts, "Seuil : la courbe a un point par séance, à sa date");
+
+  // 12/12 (Omar) : le Tempo = les séances classées Tempo, à l'allure de leurs moments au tempo (cœur en zone 3 ou plus) ; les
+  // minutes en zone 3 d'une sortie facile ne comptent plus. Les quatre courbes de Ton niveau : un point par séance.
+  const pTempo = (z.bornes[1] + z.bornes[2]) / 2, blocsT = [[1500, pEndu, 140], [4000, pTempo, 156], [1000, pEndu, 140]];
+  const sT1 = serieSortie("sT1", NOW - 6 * JOUR, "Tempo", blocsT), sE2 = serieSortie("sE2", NOW - 7 * JOUR, "EF", blocsT);
+  const eTp = Calc.alluresParEffort([sT1, sE2], NOW, 3, z, defs).find((e) => e.cle === "tempo");
+  ok(eTp.parSeance && eTp.points.length === 1 && eTp.points[0].ts === sT1.ts && Math.abs(eTp.points[0].v - pTempo) <= 3,
+    "Tempo : seulement les séances classées Tempo, à l'allure de leurs moments au tempo (" + eTp.points.map((p) => fmtKmPace(p.v)).join() + " pour " + fmtKmPace(pTempo) + ")");
+  const ncF = Calc.niveauCourbes([ef1], NOW, z, defs);
+  ok(ncF.length === 4 && ncF.every((e) => e.parSeance) && ncF.find((e) => e.cle === "ef").points.length === 1,
+    "Ton niveau : un point par séance pour les 4 allures, même avec une seule sortie facile sur 4 semaines");
 
   const nOk = res.filter((r) => r.ok).length, nKo = res.length - nOk;
   document.getElementById("bilan").innerHTML = `<b class="${nKo ? "ko" : "ok"}">${nOk} passés, ${nKo} échoués</b>`;

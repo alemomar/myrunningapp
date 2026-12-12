@@ -641,8 +641,8 @@
       else if (sel.cle === "ef" && sel.manque > 0) vide = `Encore ${sel.manque} ${sel.manque > 1 ? n.des : n.un} sur 4 semaines pour mesurer ton allure.`;
       else if (sel.derniere) vide = `Pas de ${n.de} sur ${per} mois. Ta dernière séance : ${fmtKmPace(sel.derniere.v)} /km, le ${U.jourMois(sel.derniere.ts).replace(/\.?$/, ".")}`;
       else vide = `Pas encore de ${n.un}.`;
-    } else if (ns.serie.filter((p) => p.v != null).length < 2) vide = ns.parSeance ? "Ta courbe apparaît dès ta 2e séance au seuil." : "Ta courbe apparaît dès 2 semaines de séances.";
-    // Seuil (26/11) : un point par séance, placé à sa date sur la période.
+    } else if (ns.serie.filter((p) => p.v != null).length < 2) vide = ns.parSeance ? `Ta courbe apparaît dès ${sel.cle === "frac" ? "ton 2e fractionné" : `ta 2e ${n.un}`}.` : "Ta courbe apparaît dès 2 semaines de séances.";
+    // Un point par séance classée, placé à sa date sur la période (Seuil le 26/11, les quatre le 12/12).
     const courbe = !vide ? U.dessinCourbe(ns.serie, { couleur: coul, rapideEnHaut: true, fmt: fmtKmPace, padMin: 6, axe: "dates", h: 104, label: n.titre, parDate: ns.parSeance ? [ns.debut, now] : null }).svg : "";
     const pers = [1, 2, 3].map((p) => `<button type="button" data-niv-per="${p}" class="${p === per ? "actif" : ""}" aria-pressed="${p === per}">${p} mois</button>`).join("");
     const tuiles = liste.filter((e) => e !== sel).map((e) => { const ge = ecartDe(e), v = ge.ns.valeur;
@@ -1298,7 +1298,7 @@
     bilan: ["Comment on fait ton bilan", "On compare ton cœur sur les passages à la même allure, sur tes 6 dernières semaines (12 s'il le faut). Sans cœur fiable : ton allure et ton ressenti. Rien à comparer : la sortie devient ton point de départ."],
     coeur: ["Tes zones cardio", null],
     "allure-facile": ["Ton allure facile", "Chaque sortie facile est ramenée à ton cœur habituel en facile : on voit si tu cours plus vite pour le même effort. La valeur : tes 4 dernières semaines. La courbe : un point par mois (par semaine sur 3 mois) sur la période choisie, pointillé = ton point de départ."],
-    efforts: ["Tes allures par effort", "Tempo : l'allure que tu tiens quand ton cœur est en zone 3, même au milieu d'une sortie. Seuil : tes séances classées Seuil, à l'allure de leurs moments de seuil (cœur en zone 4 ou 5). Fractionné : l'allure de tes blocs d'effort."],
+    efforts: ["Tes allures par effort", "Chaque allure reprend les séances que tu as classées dans ce type. Tempo : l'allure de leurs moments au tempo (cœur en zone 3 ou plus). Seuil : l'allure de leurs moments de seuil (cœur en zone 4 ou 5). Fractionné : l'allure de tes blocs d'effort."],
     croisements: ["Les croisements", "Allure × régularité : ton allure facile les semaines où tu cours 2 fois ou plus, face aux semaines à une sortie. Allure × ressenti : comment tu ressens tes sorties faciles, d'un mois à l'autre."],
     "coeur-facile": ["Ton cœur en sortie facile", "Le cœur moyen de tes sorties faciles au cœur fiable. Courbe : un point par mois (par semaine sur 3 mois)."],
     derive: ["La dérive cardiaque", "De combien ton cœur monte entre la 1re et la 2e moitié d'une sortie facile d'au moins 40 min à allure régulière. Sous 5 % : ton endurance tient."],

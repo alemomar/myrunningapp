@@ -499,7 +499,9 @@ const Calc = (() => {
     const base = modeCoeur ? avecCoeur : faciles;
     const fen = (fin) => base.filter((s) => s.ts <= fin && s.ts > fin - r.repereFenetreJours * JOUR);
     const maintenant = fen(nowTs), avant = fen(nowTs - (ilYaJours || r.repereIlYaJours) * JOUR);
-    if (maintenant.length < r.repereMinSorties) return { etat: "bientot", manque: r.repereMinSorties - maintenant.length, modeCoeur };
+    // 12/12 : les séances restent fournies (une par point dans Ton niveau), même sans assez de sorties pour la valeur du moment.
+    if (maintenant.length < r.repereMinSorties) return { etat: "bientot", manque: r.repereMinSorties - maintenant.length, modeCoeur,
+      points: base.filter((s) => s.ts > nowTs - 400 * JOUR).map((s) => ({ ts: s.ts, v: val(s) })) };
     const v = med(maintenant.map(val)), vAvant = avant.length >= r.repereMinSorties ? med(avant.map(val)) : null;
     const ecart = vAvant != null ? Math.round(vAvant - v) : null;   // > 0 : plus rapide qu'il y a 3 mois
     return { etat: "valeur", valeur: Math.round(v), ecart, modeCoeur, fcRef: fcRef ? Math.round(fcRef) : null, n: maintenant.length,
@@ -537,13 +539,14 @@ const Calc = (() => {
     });
     return o.map((a) => ({ sec: a.sec, allure: a.m > 0 ? a.sec / (a.m / 1000) : null }));
   }
-  // Allure de travail d'une séance Seuil (26/11, décision d'Omar : « uniquement les moments de seuil », jamais l'allure
-  // moyenne) : les blocs où le cœur est au-dessus de la zone 3, zones 4 et 5 réunies, pour qu'un cœur à la limite des deux
-  // (175-180 bpm le 26/11) ne coupe pas les blocs. Même règle de blocs qu'au-dessus (90 s au moins, 30 premières s retirées).
-  function allureTravailSeuil(s, z, defs, reg) {
-    if (!defs || defs.length < 4) return null;
-    const a = allureParEffort(s, z, [defs[0], defs[1], defs[2], { ...defs[3], max: Infinity }], reg);
-    return a && a[3].sec > 0 ? a[3].allure : null;
+  // Allure de travail d'une séance (26/11 pour le Seuil, 12/12 pour le Tempo, décisions d'Omar : « uniquement les moments de
+  // seuil », jamais l'allure moyenne) : les blocs où le cœur est dans la zone k+1 ou au-dessus (Tempo : zone 3, Seuil : zone 4),
+  // zones réunies pour qu'un cœur à la limite de deux zones (175-180 bpm le 26/11) ne coupe pas les blocs. Même règle de blocs
+  // qu'au-dessus (90 s au moins, 30 premières s retirées).
+  function allureTravail(s, z, defs, k, reg) {
+    if (!defs || defs.length <= k) return null;
+    const a = allureParEffort(s, z, defs.slice(0, k).concat([{ ...defs[k], max: Infinity }]), reg);
+    return a && a[k].sec > 0 ? a[k].allure : null;
   }
   // Tes allures par effort : EF, Tempo, Seuil (allure tenue cœur en zone 2, 3, 4) et Fractionné (allure de travail des blocs
   // d'effort de tes fractionnés, calcul de l'app : saisie à la main, sinon blocs de la montre, sinon blocs repérés à l'allure).
@@ -561,19 +564,24 @@ const Calc = (() => {
         avant: vAvant != null ? Math.round(vAvant) : null,   // la même fenêtre il y a 3 mois (ou la période choisie) : « 7'04 → 7'12 »
         ecart: maintenant != null && vAvant != null ? Math.round(vAvant) - Math.round(maintenant) : null, n: now.length };   // écart des valeurs affichées
     };
-    // 26/11 (Omar : « il faut partir du statut de la course ») : le Seuil = tes courses classées « Seuil », une mesure par
-    // séance, à l'allure de travail de ses moments de seuil (allureTravailSeuil). Facile et Tempo restent lus au cœur.
-    const seuil = defs ? recents.filter((s) => s.type === "Seuil").map((s) => ({ ts: s.ts, v: allureTravailSeuil(s, z, defs, r) })).filter((p) => p.v) : [];
-    const liste = efforts.map((e) => (e.cle === "seuil"
-      ? { ...e, parSeance: true, detail: "tes séances Seuil · cœur en zone 4 ou 5", ...resume(seuil, r.effortMinSorties) }
+    // 26/11 puis 12/12 (Omar : « il faut que les séances soient classées en Tempo pour qu'elles s'affichent dans le graph
+    // Tempo ») : Tempo et Seuil = tes courses classées ainsi, une mesure par séance, à l'allure de leurs moments de tempo (cœur
+    // en zone 3 ou plus) ou de seuil (zone 4 ou plus). Le Facile reste lu au cœur ici (Ton niveau prend « Ton allure facile »).
+    const classees = (type, k) => (defs ? recents.filter((s) => s.type === type).map((s) => ({ ts: s.ts, v: allureTravail(s, z, defs, k, r) })).filter((p) => p.v) : []);
+    const parType = { tempo: { pts: classees("Tempo", 2), detail: "tes séances Tempo · cœur en zone 3 ou plus" }, seuil: { pts: classees("Seuil", 3), detail: "tes séances Seuil · cœur en zone 4 ou 5" } };
+    const liste = efforts.map((e) => (parType[e.cle]
+      ? { ...e, parSeance: true, detail: parType[e.cle].detail, ...resume(parType[e.cle].pts, r.effortMinSorties) }
       : { ...e, detail: defs ? `cœur en ${e.zone} · ${defs[e.k - 1].max + 1} à ${defs[e.k].max} bpm` : `cœur en ${e.zone}`,
         ...resume(parSortie.filter((x) => x.a[e.k].sec >= r.effortMinSec[e.k]).map((x) => ({ ts: x.ts, v: x.a[e.k].allure })), r.effortMinSorties) }));
     // 29/10 : sans allure détaillée (Garmin : une mesure toutes les ~10 min), l'allure des blocs serait fausse : pas de mesure.
-    const frac = recents.filter((s) => s.type === "Fractionné" && (s.fracWorkManual || allureDetaillee(s, r))).map((s) => {
-      const ip = getIntervalPaces({ paceSeries: s.pace, lapMarkers: s.lapMarkers, fracWorkManual: s.fracWorkManual, fracRecoveryManual: s.fracRecoveryManual });
-      return ip && ip.work && (ip.manual || ip.workCount >= 2) ? { ts: s.ts, v: ip.work } : null;
+    // 12/12 : blocs que la montre n'a pas repérés → l'allure des moments au cœur en zone 4 ou plus, pour que chaque séance
+    // classée Fractionné ait son point.
+    const frac = recents.filter((s) => s.type === "Fractionné").map((s) => {
+      const ip = s.fracWorkManual || allureDetaillee(s, r) ? getIntervalPaces({ paceSeries: s.pace, lapMarkers: s.lapMarkers, fracWorkManual: s.fracWorkManual, fracRecoveryManual: s.fracRecoveryManual }) : null;
+      const v = ip && ip.work && (ip.manual || ip.workCount >= 2) ? ip.work : allureDetaillee(s, r) ? allureTravail(s, z, defs, 3, r) : null;
+      return v ? { ts: s.ts, v } : null;
     }).filter(Boolean);
-    liste.push({ cle: "frac", k: 4, nom: "Fractionné", zone: "blocs d'effort", detail: "allure de travail de tes fractionnés", ...resume(frac, r.fracMinSorties) });
+    liste.push({ cle: "frac", k: 4, nom: "Fractionné", zone: "blocs d'effort", parSeance: true, detail: "allure de travail de tes fractionnés", ...resume(frac, r.fracMinSorties) });
     return liste;
   }
   // Ta régularité : nombre de courses de chacune des `semaines` dernières semaines (du lundi au dimanche).
@@ -988,7 +996,8 @@ const Calc = (() => {
       const pts = brut.filter((p) => p.ts <= nowTs && p.v != null).sort((a, b) => a.ts - b.ts);
       const n4 = pts.filter((p) => p.ts > nowTs - r.effortFenetreJours * JOUR).length;
       const min = e.cle === "ef" ? r.repereMinSorties : e.cle === "frac" ? r.fracMinSorties : r.effortMinSorties;
-      return { ...e, points: pts, premiere: pts[0] || null, derniere: pts[pts.length - 1] || null, n4,
+      // 12/12 (Omar) : les quatre courbes de Ton niveau, de Facile à Fractionné, ont un point par séance classée.
+      return { ...e, parSeance: true, points: pts, premiere: pts[0] || null, derniere: pts[pts.length - 1] || null, n4,
         min: e.cle === "ef" ? 2 : e.cle === "frac" ? r.fracMinSorties : r.effortMinSorties,   // par point de courbe (comme repereCourbe et l'« il y a 3 mois »)
         manque: e.maintenant != null ? 0 : e.cle === "ef" && rp.etat === "bientot" ? rp.manque : Math.max(min - n4, 0) };
     });
