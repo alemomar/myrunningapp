@@ -15,7 +15,7 @@
 <div class="summary" id="summary">Exécution des tests...</div>
 <div id="results"></div>
 
-<script src="logic.js?v=115"></script>
+<script src="logic.js?v=116"></script>
 <script>
 // Smoke tests des fonctions de calcul pures (logic.js). Ouvrir ce fichier
 // directement dans un navigateur — aucun outil/build nécessaire.
@@ -2088,6 +2088,9 @@ try {
   assertEqual("erreur : nouveau code trop tôt, avec les secondes", ei({ message:"For security purposes, you can only request this after 43 seconds." }), { kind:"wait", wait:43, text:"Patiente 43 secondes avant de redemander un code." });
   assertEqual("erreur : code faux ou expiré", ei({ code:"otp_expired", message:"Token has expired or is invalid" }), { kind:"code", text:"Code incorrect ou expiré. Vérifie les chiffres, ou demande un nouveau code." });
   assertEqual("erreur : mot de passe trop court", ei({ code:"weak_password", message:"Password should be at least 6 characters." }).kind, "password");
+  assertEqual("erreur : longueur exigée par Supabase reprise telle quelle", ei({ code:"weak_password", message:"Password should be at least 10 characters.", reasons:["length"] }).text, "Choisis un mot de passe d'au moins 10 caractères.");
+  assertEqual("erreur : mot de passe trop courant (Azerty1!)", ei({ code:"weak_password", message:"Password is known to be weak and easy to guess, please choose a different one.", reasons:["pwned"] }).text, "Ce mot de passe est trop courant : choisis-en un plus personnel.");
+  assertEqual("erreur : caractères exigés", ei({ code:"weak_password", message:"Password should contain at least one character of each: abc, ABC, 123", reasons:["characters"] }).text, "Ton mot de passe doit mélanger minuscules, majuscules, chiffres et symboles.");
   assertEqual("erreur : même mot de passe", ei({ code:"same_password", message:"New password should be different from the old password." }).kind, "same_password");
   assertEqual("erreur : adresse invalide", ei({ code:"validation_failed", message:"Unable to validate email address: invalid format" }).kind, "email");
   assertEqual("erreur : pas de réseau", ei(new TypeError("Failed to fetch")).kind, "network");

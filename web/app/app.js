@@ -235,6 +235,9 @@
   }
   async function authEnvoyer() {
     if (auth.occupe) return;
+    // 14/12 (testeur bloqué) : un champ rempli automatiquement par l'iPhone ne prévient pas toujours l'app ; on relit les champs.
+    const lu = (id, cle) => { const c = document.getElementById(id); if (c && c.value && c.value !== auth[cle]) auth[cle] = c.value; };
+    lu("aEmail", "email"); lu("aMdp", "mdp");
     const email = auth.email.trim(), e = auth.etape;
     auth.erreur = ""; auth.info = "";
     const stop = (t) => { auth.erreur = t; auth.occupe = false; rendre(); };

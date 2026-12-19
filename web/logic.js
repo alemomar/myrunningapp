@@ -3608,7 +3608,13 @@ function authErrorInfo(error){
   if(has(/invalid_credentials|Invalid login credentials/i)) return { kind:"credentials", text:"E-mail ou mot de passe incorrect." };
   if(has(/user_already_exists|already registered|already been registered/i)) return { kind:"exists", text:"Un compte existe déjà avec cette adresse : connecte-toi." };
   if(has(/same_password|different from the old/i)) return { kind:"same_password", text:"Choisis un mot de passe différent de l'ancien." };
-  if(has(/weak_password|at least \d+ characters|Password should be/i)) return { kind:"password", text:"Choisis un mot de passe d'au moins 6 caractères." };
+  // 14/12 (un testeur bloqué avec « Azerty1! ») : la vraie raison du refus, jamais « au moins 6 caractères » par défaut.
+  if(has(/weak_password|at least \d+ characters|Password should|known to be weak|pwned/i)){
+    const n = msg.match(/at least (\d+) characters/i), why = [].concat((error && (error.reasons || (error.weak_password && error.weak_password.reasons))) || []).join(" ");
+    if(/pwned/i.test(why) || /known to be weak|easy to guess|leaked|pwned/i.test(msg)) return { kind:"password", text:"Ce mot de passe est trop courant : choisis-en un plus personnel." };
+    if(/characters/i.test(why) || /should contain/i.test(msg)) return { kind:"password", text:"Ton mot de passe doit mélanger minuscules, majuscules, chiffres et symboles." };
+    return { kind:"password", text:`Choisis un mot de passe d'au moins ${n ? n[1] : 6} caractères.` };
+  }
   if(sec || has(/over_request_rate_limit/i)){ const wait = sec ? Number(sec[1]) : RESEND_COOLDOWN_SEC; return { kind:"wait", wait, text:`Patiente ${wait} secondes avant de redemander un code.` }; }
   if(has(/over_email_send_rate_limit|email rate limit exceeded/i)) return { kind:"rate", text:"Trop d'e-mails envoyés pour le moment. Réessaie dans une heure." };
   if(has(/otp_expired|Token has expired|invalid.*(token|otp)|otp.*invalid/i)) return { kind:"code", text:"Code incorrect ou expiré. Vérifie les chiffres, ou demande un nouveau code." };
