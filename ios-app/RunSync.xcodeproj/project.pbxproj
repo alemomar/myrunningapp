@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		0D48BC5C3BA54BDA8DFFDDD9 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02E4610CEA8540B7BE00EC1B /* AuthService.swift */; };
-		2768C78C09CD4F20B3CB2AF2 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE752CC0A6924671963EE04C /* ContentView.swift */; };
 		2D52B53A11D4498F8B31C896 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD088921B5CC4EA7B9C2EBB5 /* Models.swift */; };
 		477443936BBA4F3E9CEB5899 /* SyncWorkoutsIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F346190AE240450EB77F6873 /* SyncWorkoutsIntent.swift */; };
 		489FF51127BA4941BDADA051 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B6943963C9847BEA1061664 /* Config.swift */; };
@@ -22,9 +21,6 @@
 		FB9CAC019FE44ABC8197313C /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 62EDB7F84C624CCCAE71FA24 /* HealthKit.framework */; };
 		38320B5539CA6ED0231FD2B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AFB146D99ED24C7823390FA9 /* Assets.xcassets */; };
 		5A1B2C3D4E5F600000000101 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1B2C3D4E5F600000000001 /* Theme.swift */; };
-		5A1B2C3D4E5F600000000102 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1B2C3D4E5F600000000002 /* LoginView.swift */; };
-		5A1B2C3D4E5F600000000103 /* SetupViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1B2C3D4E5F600000000003 /* SetupViews.swift */; };
-		5A1B2C3D4E5F600000000104 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1B2C3D4E5F600000000004 /* HomeView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,15 +36,11 @@
 		62EDB7F84C624CCCAE71FA24 /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		700D81C2305087FC00228E61 /* BackgroundSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundSyncManager.swift; sourceTree = "<group>"; };
 		B8656B37B7AD48C68DFC857C /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>"; };
-		BE752CC0A6924671963EE04C /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		C3CDDFE0CE4F4A049EC6557E /* RunSync.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RunSync.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CD088921B5CC4EA7B9C2EBB5 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		F346190AE240450EB77F6873 /* SyncWorkoutsIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncWorkoutsIntent.swift; sourceTree = "<group>"; };
 		AFB146D99ED24C7823390FA9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5A1B2C3D4E5F600000000001 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
-		5A1B2C3D4E5F600000000002 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
-		5A1B2C3D4E5F600000000003 /* SetupViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupViews.swift; sourceTree = "<group>"; };
-		5A1B2C3D4E5F600000000004 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,11 +68,7 @@
 			children = (
 				700D81C2305087FC00228E61 /* BackgroundSyncManager.swift */,
 				27748970E9704731B29DFD42 /* RunSyncApp.swift */,
-				BE752CC0A6924671963EE04C /* ContentView.swift */,
 				5A1B2C3D4E5F600000000001 /* Theme.swift */,
-				5A1B2C3D4E5F600000000002 /* LoginView.swift */,
-				5A1B2C3D4E5F600000000003 /* SetupViews.swift */,
-				5A1B2C3D4E5F600000000004 /* HomeView.swift */,
 				B8656B37B7AD48C68DFC857C /* HealthKitManager.swift */,
 				23E420785BE244F6B373F071 /* SyncService.swift */,
 				CD088921B5CC4EA7B9C2EBB5 /* Models.swift */,
@@ -184,11 +172,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5C268EA5B5884FD4962E3C4D /* RunSyncApp.swift in Sources */,
-				2768C78C09CD4F20B3CB2AF2 /* ContentView.swift in Sources */,
 				5A1B2C3D4E5F600000000101 /* Theme.swift in Sources */,
-				5A1B2C3D4E5F600000000102 /* LoginView.swift in Sources */,
-				5A1B2C3D4E5F600000000103 /* SetupViews.swift in Sources */,
-				5A1B2C3D4E5F600000000104 /* HomeView.swift in Sources */,
 				A155B7F7CA474AA7B45CCDE4 /* HealthKitManager.swift in Sources */,
 				77FF2CC1CF5D493FA1924EEF /* SyncService.swift in Sources */,
 				2D52B53A11D4498F8B31C896 /* Models.swift in Sources */,
@@ -234,7 +218,7 @@
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CODE_SIGN_ENTITLEMENTS = RunSync/RunSync.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 9HGVW4W8WF;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -265,7 +249,7 @@
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CODE_SIGN_ENTITLEMENTS = RunSync/RunSync.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 9HGVW4W8WF;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;

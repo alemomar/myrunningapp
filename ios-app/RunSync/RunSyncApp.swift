@@ -16,7 +16,7 @@ struct RunSyncApp: App {
     var body: some Scene {
         WindowGroup {
             // App unique (03/11/2026) : la page MyRunningApp en plein écran (WebAppView). Les anciens écrans de RunSync
-            // (ContentView : connexion, date de départ, import, écran principal) ne s'affichent plus.
+            // (connexion, date de départ, import, écran principal) ont été retirés dans la version 2.0 (2).
             AppScreen()
                 .preferredColorScheme(.dark)
         }
