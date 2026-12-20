@@ -21,7 +21,11 @@ const Donnees = (() => {
       utilisateur: () => (connecte ? u : null),
       connexion: () => { connecte = true; return ok({ session: { user: u } }); },
       deconnexion: () => { connecte = false; return ok(null); },
-      lireSorties: () => ok(runs.slice().sort((a, b) => Date.parse(a.start_date) - Date.parse(b.start_date))),
+      // B.ajouts : sorties que la fausse app iPhone « renvoie » à la synchro (réparation automatique, 20/12), si elles manquent.
+      lireSorties: () => {
+        (B.ajouts || []).splice(0).forEach((r) => { if (!runs.some((x) => x.start_date === r.start_date)) runs.push({ type_checked: null, notes: null, ...r, id: `banc-${++n}` }); });
+        return ok(runs.slice().sort((a, b) => Date.parse(a.start_date) - Date.parse(b.start_date)));
+      },
       lireProfil: () => Promise.resolve({ data: { ...profil }, error: null, sans: [] }),
       majProfil: (f) => { profil = { ...profil, ...f }; return ok(null); },
       majSortie: (id, f) => { runs = runs.map((r) => (String(r.id) === String(id) ? { ...r, ...f } : r)); return ok(null); },
@@ -88,6 +92,13 @@ const Donnees = (() => {
   }
   const majSortie = (id, champs) => (banc ? banc.majSortie(id, champs) : c().from("runs").update(champs).eq("id", id));
   // Deux saisies à la même seconde se gênent (start_date unique par utilisateur) : on décale d'une seconde, 3 essais.
+  // Réparation automatique (20/12) : la course supprimée n'est pas revenue de la synchro → on la remet telle quelle.
+  async function remettreSortie(row) {
+    if (banc) return banc.ajouterSortie(row);
+    const u = await utilisateur();
+    if (!u) return { error: { message: "session", session: true } };
+    return c().from("runs").insert({ ...row, user_id: u.id });
+  }
   async function ajouterSortie(entree, ressenti) {
     const u = await utilisateur();
     if (!u) return { error: { message: "session", session: true } };
@@ -129,6 +140,6 @@ const Donnees = (() => {
 
   return Object.freeze({
     banc: !!banc, session, utilisateur, connexion, inscription, verifierCode, renvoyerCode, motDePasseOublie, changerMotDePasse, deconnexion, ecouterSession, reprendreSession,
-    lireSorties, lireProfil, compterRecues, lireSyncDepuis, majProfil, majSortie, ajouterSortie, supprimerSortie, exporter, supprimerCompte,
+    lireSorties, lireProfil, compterRecues, lireSyncDepuis, majProfil, majSortie, ajouterSortie, supprimerSortie, remettreSortie, exporter, supprimerCompte,
   });
 })();

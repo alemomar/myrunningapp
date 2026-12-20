@@ -11,7 +11,7 @@
 (() => {
   const R = REGLAGES, U = UI, JOUR = 86400000, esc = U.esc, ic = U.ic;
   const CLES = { vues: "mra_v2_vues", plis: "mra_v2_plis", nouveautes: "mra_newsSeen", fusions: "mra_mergeNotices", pasMeme: "mra_notSamePairs",
-    guide: "mra_syncGuide", installer: "mra_installSkipped", authEnCours: "mra_authPending" };
+    guide: "mra_syncGuide", installer: "mra_installSkipped", authEnCours: "mra_authPending", reparations: "mra_reparations" };
   const lire = (cle, defaut) => { try { const v = localStorage.getItem(cle); return v == null ? defaut : JSON.parse(v); } catch (e) { return defaut; } };
   const garder = (cle, v) => { try { if (v == null) localStorage.removeItem(cle); else localStorage.setItem(cle, JSON.stringify(v)); } catch (e) { /* stockage indisponible : vaut pour cette visite */ } };
   const etat = { session: null, email: "", userId: "", creeLe: null, profil: null, brutes: [], sorties: [], courses: [], zones: null, doutes: [],
@@ -791,12 +791,17 @@
   }
   // Encadré sous la courbe (26a) : une case par chiffre, l'étiquette en petites capitales.
   const caseFc = (nom, val, u, sous) => `<div><span class="l">${esc(nom)}</span>${U.num(val, u, "n30")}${sous ? `<span class="h">${sous}</span>` : ""}</div>`;
+  // Sortie de la montre arrivée sans aucun détail (12 et 19/12, courses d'Omar : la synchro est partie avant que la montre ait
+  // remonté son cœur et son allure). Ce n'est pas la montre qui mesure mal : le détail arrive à la synchro suivante.
+  const sansDetail = (s) => !s.manuel && !s.fc && !(s.hr && s.hr.length) && !(s.pace && s.pace.length);
   function coeurCarte(s, v, lib, pd, ks) {
     const fm = fcMax(), defs = defsZones();
     if (!(Calc.coeurZonesOk(s) && s.fc) || !defs) {
-      const ic2 = Calc.intervalleCoeur(s), moyOk = Calc.coeurMoyenOk(s);
-      const txt = moyOk && ic2 ? `Ta montre n'envoie ton cœur à Apple Santé que toutes les ${toutesLes(ic2)} : pas de courbe ni de zones. Ton bilan s'appuie sur ton cœur moyen.` : "Données cardio partielles avec ta montre : le bilan s'appuie sur ton allure et ton ressenti.";
+      const ic2 = Calc.intervalleCoeur(s), moyOk = Calc.coeurMoyenOk(s), attente = sansDetail(s);
+      const txt = attente ? "Le détail de ta montre (cœur, allure) n'est pas encore arrivé : il se complète à la prochaine synchro."
+        : moyOk && ic2 ? `Ta montre n'envoie ton cœur à Apple Santé que toutes les ${toutesLes(ic2)} : pas de courbe ni de zones. Ton bilan s'appuie sur ton cœur moyen.` : "Données cardio partielles avec ta montre : le bilan s'appuie sur ton allure et ton ressenti.";
       return `<section class="carte"><div class="carte-tete"><h2>Cœur</h2>${info("coeur")}</div><div class="verdict-box"><span class="vi" style="background:var(--control);color:var(--text)">${ic("montre", 14)}</span><span>${esc(txt)}</span></div>
+        ${attente && natif ? `<button type="button" class="btn second" data-action="natif-sync">Synchroniser maintenant</button>` : ""}
         ${s.fcMax ? `<div class="fc-boite">${caseFc("FC max", Math.round(s.fcMax), "bpm")}</div>` : ""}</section>`;
     }
     const zs = Calc.zonesSortie(s, fm.valeur, fcRepos()), der = cardiacDrift({ hrSeries: s.hr, paceSeries: s.pace, durationSec: s.dur, type: s.type });
@@ -825,7 +830,7 @@
     const cadMot = !cad ? "" : cad >= R.repereCadence ? `<span class="citron">bonne · repère ${R.repereCadence}</span>` : cad >= R.repereCadence - R.cadencePresque ? `presque · vise ${R.repereCadence}` : `<span class="violet">un peu basse · vise ${R.repereCadence}</span>`;
     const pied = cad ? `<div class="cad"><span class="l">Cadence moyenne</span><span class="h">${cadMot}</span>${U.num(cad, "pas/min", "")}</div>` : "";
     const ks = lib === "Fractionné" ? null : ksSortie;   // 29/10 : les arrêts ne comptent plus comme du temps de course
-    if (!ks) return `<section class="carte"><span class="sur">Ton allure par km</span><div class="cap">${lib === "Fractionné" ? "Pas d'allure par km pour un fractionné : ce sont les blocs d'effort qui comptent." : s.dist >= 3 && !Calc.allureDetaillee(s) ? "Ta montre n'envoie ton allure à Apple Santé que toutes les 10 min environ : pas d'allure par km." : "Pas d'allure par km : il faut au moins 3 km et l'allure détaillée de ta montre."}</div>${pied}</section>`;
+    if (!ks) return `<section class="carte"><span class="sur">Ton allure par km</span><div class="cap">${lib === "Fractionné" ? "Pas d'allure par km pour un fractionné : ce sont les blocs d'effort qui comptent." : sansDetail(s) ? "Le détail de ta montre n'est pas encore arrivé : ton allure par km apparaîtra à la prochaine synchro." : s.dist >= 3 && !Calc.allureDetaillee(s) ? "Ta montre n'envoie ton allure à Apple Santé que toutes les 10 min environ : pas d'allure par km." : "Pas d'allure par km : il faut au moins 3 km et l'allure détaillée de ta montre."}</div>${pied}</section>`;
     const k = ks.kms, rapide = Math.min(...k);
     const fc = Calc.coeurFiable(s) && ks.coeur ? ks.coeur : null, cf = (i) => `<span class="c">${fc && fc[i] ? fc[i] : ""}</span>`;
     const rows = k.map((sec, i) => `<div class="km${i === ks.fastest ? " rapide" : ""}"><span>Km ${i + 1}</span><span class="piste"><i style="width:${kmSplitBarPct(sec, rapide).toFixed(1)}%"></i></span><span class="p">${fmtKmPace(sec)}</span>${cf(i)}</div>`).join("")
@@ -1582,6 +1587,7 @@
   // de la V2, tout ce qui existe est considéré comme vu.
   function ouvrirSiNouvelles() {
     if (Donnees.banc && !(window.__BANC__ && window.__BANC__.bilan)) return false;
+    if (reparation) return false;   // une course en cours de réparation revient sous un autre numéro : ce n'est pas une nouvelle sortie
     const now = maintenant(), recentes = etat.courses.filter((s) => now - s.ts <= R.bilanJoursOuverture * JOUR && !s.manuel);
     let vues = lire(CLES.vues, null);
     if (!vues) { garder(CLES.vues, etat.courses.map((s) => String(s.id)).slice(-500)); return false; }
@@ -1612,6 +1618,44 @@
     // App iPhone : le premier import est-il fait sur cet iPhone pour ce compte ? Sinon, « Relie Apple Santé » d'abord.
     if (natif) { await sessionVersNatif(); etat.natif = await demanderNatif("etat", { userId: etat.userId }); }
     etat.pret = true; rendre(); apresChargement();
+    reparerSansDetail();
+  }
+  /* Réparation automatique (20/12, décision d'Omar : sans mise à jour de l'app iPhone). Une course de la montre arrivée sans
+     aucun détail (12 et 19/12 : la synchro est partie avant que la montre ait remonté cœur et allure) n'est jamais complétée
+     par l'app iPhone 2.0 (1) : une course déjà envoyée n'y est pas réécrite. Dans l'app, on garde son type, son ressenti et
+     ses notes, on la supprime, on relance la synchro (l'app la renvoie, complète si le détail est maintenant dans Apple Santé),
+     puis on lui remet type, ressenti et notes. Seulement une course de moins de 2 jours (la synchro relit toujours les 3
+     derniers jours), au plus une tentative toutes les 30 min ; si elle ne revient pas, on la remet telle qu'elle était. */
+  const REPARER_MAX_MS = 2 * JOUR, REPARER_PAUSE_MS = 30 * 60000;
+  let reparation = false;
+  async function reparerSansDetail() {
+    if (!natif || reparation || navigator.onLine === false) return false;
+    const now = Date.now(), essais = Object.fromEntries(Object.entries(lire(CLES.reparations, {})).filter(([, t]) => now - t < 3 * JOUR));
+    const cibles = etat.brutes.filter((r) => r.apple_type && r.apple_type !== MANUAL_RUN_MARKER && Number(r.distance_km) > 0 && r.avg_hr == null
+      && !(r.hr_series && r.hr_series.length) && !(r.pace_series && r.pace_series.length)
+      && now - Date.parse(r.start_date) < REPARER_MAX_MS && !(now - (essais[r.start_date] || 0) < REPARER_PAUSE_MS));
+    if (!cibles.length) return false;
+    reparation = true;
+    let complete = false;
+    try {
+      for (const r of cibles) {
+        essais[r.start_date] = now; garder(CLES.reparations, essais);
+        const garde = { type: r.type, type_checked: r.type_checked, pain_ratings: r.pain_ratings, notes: r.notes, include_in_stats: r.include_in_stats };
+        if ((await Donnees.supprimerSortie(r.id)).error) continue;
+        await sessionVersNatif();
+        await demanderNatif("synchroniser", null, 90000);
+        const { data } = await Donnees.lireSorties();
+        const revenue = (data || []).find((x) => Math.abs(Date.parse(x.start_date) - Date.parse(r.start_date)) < 2000);
+        if (!revenue) { await Donnees.remettreSortie(r); continue; }
+        await Donnees.majSortie(revenue.id, garde);
+        const vues = lire(CLES.vues, null);   // déjà vue : son bilan ne se rouvre pas
+        if (vues && vues.includes(String(r.id))) garder(CLES.vues, vues.concat([String(revenue.id)]).slice(-500));
+        if (revenue.avg_hr != null || (revenue.hr_series && revenue.hr_series.length)) complete = true;
+      }
+    } finally { reparation = false; }
+    if (await charger()) rendre(true);
+    if (complete) U.toast("Le détail de ta course est arrivé : elle est complète.");
+    return complete;
   }
   async function actualiser(manuel) {
     if (etat.actualise) return; etat.actualise = true;
@@ -1627,6 +1671,7 @@
     const ouvert = ouvrirSiNouvelles(); rendre(true);
     const msg = newRunsMessage(avant, etat.brutes.length);
     if (msg && !ouvert) U.toast(msg); else if (!msg && manuel) U.toast("Tout est à jour.");
+    reparerSansDetail();
   }
   const occupe = () => !!document.querySelector("#calque *") || ["#/ajouter"].includes(location.hash) || (location.hash || "").startsWith("#/profil/mdp");
   // Retour dans l'app : le guide coche l'étape partie ouvrir une app ; l'inscription en attente d'un code tente la connexion
