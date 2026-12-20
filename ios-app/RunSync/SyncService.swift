@@ -127,10 +127,13 @@ final class SyncService {
         // deux lignes visant la même clé dans un seul envoi, d'où le filtre sur l'heure de départ.
         var seenStartDates = Set<String>()
         var batch: [WorkoutPayload] = []
+        var recentPayloads: [WorkoutPayload] = []   // 7 derniers jours : à compléter si la base les a reçues sans détail
+        let completionStart = Date().addingTimeInterval(-7 * 24 * 3600)
         var sent = 0, runs = 0, batchNum = 0
         for (index, workout) in workouts.enumerated() {
             let payload = await healthKit.buildPayload(for: workout, userId: session.userId)
             if seenStartDates.insert(payload.startDate).inserted { batch.append(payload) }
+            if workout.startDate >= completionStart && payload.avgHr != nil { recentPayloads.append(payload) }
             let isLast = index == workouts.count - 1
             if batch.count == Self.batchSize || (isLast && !batch.isEmpty) {
                 batchNum += 1
@@ -143,6 +146,7 @@ final class SyncService {
             await progress?(.importing(done: index + 1, total: workouts.count))
         }
         syncLogger.notice("[sync] envoi réussi")
+        await completeMissingMeasures(recentPayloads, session: session)
         LastSync.set(Date(), for: session.userId)
 
         // Rattrapage ponctuel : ajoute lap_markers aux séances déjà
@@ -357,6 +361,38 @@ final class SyncService {
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let message = String(data: data, encoding: .utf8) ?? "réponse invalide"
             throw SyncServiceError.badResponse(message)
+        }
+    }
+
+    // Séance envoyée trop tôt (12 et 19/12/2026, courses d'Omar) : la montre remonte d'abord le résumé (distance, durée),
+    // puis le détail (cœur, allure) plus tard. sendBatch ne réécrit jamais une séance déjà en base (ignore-duplicates) : on
+    // complète donc ici les seules MESURES d'une séance des 7 derniers jours restée sans cœur en base (avg_hr vide), jamais
+    // son type, son ressenti, ses notes ni sa distance. Une séance qui a déjà son cœur (ou corrigée à la main) n'est pas
+    // touchée : le filtre avg_hr=is.null ne la trouve pas. Une erreur ici ne fait jamais échouer la synchro.
+    private func completeMissingMeasures(_ payloads: [WorkoutPayload], session: Session) async {
+        for p in payloads {
+            var parts = URLComponents(string: "\(Config.supabaseURL)/rest/v1/runs")!
+            parts.queryItems = [URLQueryItem(name: "user_id", value: "eq.\(p.userId)"),
+                                URLQueryItem(name: "start_date", value: "eq.\(p.startDate)"),
+                                URLQueryItem(name: "avg_hr", value: "is.null")]
+            guard let url = parts.url else { continue }
+            var request = URLRequest(url: url)
+            request.httpMethod = "PATCH"
+            request.setValue(Config.supabaseAnonKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+            let measures = MeasuresPatch(avgHr: p.avgHr, peakHr: p.peakHr, avgCadence: p.avgCadence, avgPower: p.avgPower,
+                                         hrSeries: p.hrSeries, paceSeries: p.paceSeries, lapMarkers: p.lapMarkers)
+            do {
+                request.httpBody = try JSONEncoder().encode(measures)
+                let (_, response) = try await URLSession.shared.data(for: request)
+                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                    syncLogger.error("[complétion] \(p.startDate, privacy: .public) : HTTP \(http.statusCode)")
+                }
+            } catch {
+                syncLogger.error("[complétion] \(p.startDate, privacy: .public) : \(String(describing: error), privacy: .public)")
+            }
         }
     }
 

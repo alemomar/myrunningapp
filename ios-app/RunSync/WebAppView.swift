@@ -72,7 +72,9 @@ final class WebAppController: NSObject, ObservableObject {
     func load() {
         installStartScript()
         offline = false
-        webView.load(URLRequest(url: Self.pageURL))
+        // 2.0 (2) : la page est revérifiée auprès du site à chaque ouverture (sinon l'ancienne version restait jusqu'à 10 min
+        // après une mise en ligne) ; si rien n'a changé, le site répond « inchangée » et la copie gardée s'affiche aussitôt.
+        webView.load(URLRequest(url: Self.pageURL, cachePolicy: .reloadRevalidatingCacheData))
     }
 
     // Avant tout script de la page : le drapeau MRA_NATIF, et la session la plus récente des deux (date d'expiration la

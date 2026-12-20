@@ -41,6 +41,23 @@ struct LapMarker: Codable {
 }
 
 // Les clés doivent correspondre aux colonnes de la table `runs` (db/schema.sql)
+// Les seules mesures d'une séance, pour compléter une séance arrivée sans détail (SyncService.completeMissingMeasures) :
+// ni type, ni ressenti, ni notes, ni distance. Un champ vide n'est pas envoyé (il ne remplace rien).
+struct MeasuresPatch: Encodable {
+    let avgHr: Double?
+    let peakHr: Double?
+    let avgCadence: Double?
+    let avgPower: Double?
+    let hrSeries: [HrPoint]?
+    let paceSeries: [PacePoint]?
+    let lapMarkers: [LapMarker]?
+
+    enum CodingKeys: String, CodingKey {
+        case avgHr = "avg_hr", peakHr = "peak_hr", avgCadence = "avg_cadence", avgPower = "avg_power"
+        case hrSeries = "hr_series", paceSeries = "pace_series", lapMarkers = "lap_markers"
+    }
+}
+
 struct WorkoutPayload: Codable {
     let userId: String
     let startDate: String   // ISO 8601, ex: 2026-08-10T09:15:00Z
