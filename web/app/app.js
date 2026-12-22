@@ -770,7 +770,10 @@
     // et au seuil, ton allure dans la zone (la moyenne compte l'échauffement). Sous le cœur : l'écart du bilan (même chiffre).
     const ref = (niveau(s.ts - 1).find((e) => e.cle === Calc.EFFORT_DE[lib]) || {}).maintenant;
     let sousAllure = "";
-    if (["Tempo", "Seuil"].includes(lib) && pd) sousAllure = `<span class="gris">${esc(Calc.ZONE_A[pd.zone])} ${fmtKmPace(pd.allure)}</span>`;
+    // 22/12 (Omar) : avec les intervalles de la montre, l'allure Work de ses blocs (comme dans Forme) ; sinon, au cœur.
+    const work = ["Tempo", "Seuil"].includes(lib) ? Calc.allureWorkMontre(s) : null;
+    if (work) sousAllure = `<span class="gris">Work ${fmtKmPace(work)}</span>`;
+    else if (["Tempo", "Seuil"].includes(lib) && pd) sousAllure = `<span class="gris">${esc(Calc.ZONE_A[pd.zone])} ${fmtKmPace(pd.allure)}</span>`;
     else if ((lib === "Sortie facile" || lib === "Longue") && ref && s.allure && Math.abs(ref - s.allure) >= R.repereEcartMinSec) {
       const m = U.ecartMots(Math.round(ref - s.allure)); sousAllure = `<span class="${m.cls === "citron" ? "citron" : "gris"}">${esc(m.txt)}</span>`;
     }

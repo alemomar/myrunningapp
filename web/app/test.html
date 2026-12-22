@@ -40,7 +40,7 @@ window.__appels = []; window.__ecrit = null;
 <script src="../logic.js?v=116"></script>
 <script src="reglages.js?v=1"></script>
 <script src="donnees.js?v=4"></script>
-<script src="calculs.js?v=5"></script>
+<script src="calculs.js?v=6"></script>
 <script>
 (async () => {
   const res = [];
@@ -328,6 +328,14 @@ window.__appels = []; window.__ecrit = null;
   const ncF = Calc.niveauCourbes([ef1], NOW, z, defs);
   ok(ncF.length === 4 && ncF.every((e) => e.parSeance) && ncF.find((e) => e.cle === "ef").points.length === 1,
     "Ton niveau : un point par séance pour les 4 allures, même avec une seule sortie facile sur 4 semaines");
+
+  // 22/12 (Omar) : avec les intervalles de la montre, l'allure Work de leurs blocs passe avant la lecture au cœur (4'55 comme
+  // dans Forme le 20/12, au lieu de 5'00 au cœur). Échauffement et retour au calme ne comptent pas dans le Work.
+  const toursS = [{ start: 0, end: 900, pace: 420 }].concat([0, 1, 2, 3].flatMap((i) => [{ start: 900 + i * 420, end: 1140 + i * 420, pace: 290 + i }, { start: 1140 + i * 420, end: 1320 + i * 420, pace: 480 }]), [{ start: 2580, end: 3180, pace: 415 }]);
+  const sL = Calc.versSortie({ id: "sL", start_date: iso(NOW - 2 * JOUR), type: "Seuil", apple_type: "Running", distance_km: 8.6, duration_sec: 3180, include_in_stats: true, lap_markers: toursS });
+  const eSL = Calc.alluresParEffort([sL], NOW, 3, z, defs).find((e) => e.cle === "seuil");
+  ok(Math.abs(Calc.allureWorkMontre(sL) - 291.5) <= 1 && eSL.points.length === 1 && eSL.points[0].v === Calc.allureWorkMontre(sL) && Calc.allureWorkMontre(sB) === null,
+    "Seuil avec les intervalles de la montre : l'allure Work des blocs (" + fmtKmPace(Calc.allureWorkMontre(sL)) + "), sans échauffement ni retour au calme ; sans intervalles, rien (le cœur prend le relais)");
 
   const nOk = res.filter((r) => r.ok).length, nKo = res.length - nOk;
   document.getElementById("bilan").innerHTML = `<b class="${nKo ? "ko" : "ok"}">${nOk} passés, ${nKo} échoués</b>`;

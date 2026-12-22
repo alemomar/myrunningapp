@@ -543,6 +543,14 @@ const Calc = (() => {
   // seuil », jamais l'allure moyenne) : les blocs où le cœur est dans la zone k+1 ou au-dessus (Tempo : zone 3, Seuil : zone 4),
   // zones réunies pour qu'un cœur à la limite de deux zones (175-180 bpm le 26/11) ne coupe pas les blocs. Même règle de blocs
   // qu'au-dessus (90 s au moins, 30 premières s retirées).
+  // Allure Work des intervalles enregistrés par la montre (séance programmée : échauffement, Work, Recovery…), ou saisie à la
+  // main (22/12, décision d'Omar : 4'55 comme dans Forme le 20/12, au lieu de 5'00 lu au cœur). Rien sans intervalles : les
+  // blocs devinés à l'allure se trompent sans tours (26/11 : 7'03 pour des blocs vers 5'50), le cœur prend alors le relais.
+  function allureWorkMontre(s) {
+    if (s.fracWorkManual) return s.fracWorkManual;
+    const ip = s.lapMarkers && s.lapMarkers.length > 1 ? computeIntervalPacesFromLaps(s.pace, s.lapMarkers) : null;
+    return ip && ip.work ? ip.work : null;
+  }
   function allureTravail(s, z, defs, k, reg) {
     if (!defs || defs.length <= k) return null;
     const a = allureParEffort(s, z, defs.slice(0, k).concat([{ ...defs[k], max: Infinity }]), reg);
@@ -567,7 +575,8 @@ const Calc = (() => {
     // 26/11 puis 12/12 (Omar : « il faut que les séances soient classées en Tempo pour qu'elles s'affichent dans le graph
     // Tempo ») : Tempo et Seuil = tes courses classées ainsi, une mesure par séance, à l'allure de leurs moments de tempo (cœur
     // en zone 3 ou plus) ou de seuil (zone 4 ou plus). Le Facile reste lu au cœur ici (Ton niveau prend « Ton allure facile »).
-    const classees = (type, k) => (defs ? recents.filter((s) => s.type === type).map((s) => ({ ts: s.ts, v: allureTravail(s, z, defs, k, r) })).filter((p) => p.v) : []);
+    // 22/12 : l'allure Work des intervalles de la montre d'abord, sinon les moments au cœur dans la zone.
+    const classees = (type, k) => recents.filter((s) => s.type === type).map((s) => ({ ts: s.ts, v: allureWorkMontre(s) || (defs ? allureTravail(s, z, defs, k, r) : null) })).filter((p) => p.v);
     const parType = { tempo: { pts: classees("Tempo", 2), detail: "tes séances Tempo · cœur en zone 3 ou plus" }, seuil: { pts: classees("Seuil", 3), detail: "tes séances Seuil · cœur en zone 4 ou 5" } };
     const liste = efforts.map((e) => (parType[e.cle]
       ? { ...e, parSeance: true, detail: parType[e.cle].detail, ...resume(parType[e.cle].pts, r.effortMinSorties) }
@@ -1070,6 +1079,6 @@ const Calc = (() => {
     repartir, partsZones, serieCourbe, niveauCourbes, niveauSerie, coeurMoyenOk, coeurZonesOk, allureDetaillee, intervalleCoeur, detailMontre, commeGarmin,
     // Révisions du 2 nov.
     positionKm,
-    // Retours d'Omar du 26/11
-    sansDoublons };
+    // Retours d'Omar du 26/11 et du 22/12
+    sansDoublons, allureWorkMontre };
 })();
