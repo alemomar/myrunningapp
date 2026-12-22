@@ -1394,9 +1394,11 @@
     let [, vue, id, ancre] = (location.hash || "#/accueil").split("/");
     if (vue === "verdict") vue = "bilan";   // ancienne adresse
     const s = id && ["sortie", "bilan", "record"].includes(vue) ? etat.sorties.find((x) => String(x.id) === decodeURIComponent(id)) : null;
-    const plein = ["bilan", "sortie", "record", "ajouter", "guide", "pret"].includes(vue);
+    // 20/12 (retour d'Omar) : sur le détail d'une course, le menu du bas reste là, pour revenir à l'Accueil en un geste
+    // (aucun onglet n'y est allumé : on peut y venir de l'Accueil comme de Sorties).
+    const plein = ["bilan", "record", "ajouter", "guide", "pret"].includes(vue);
     nav.classList.toggle("cache", plein); app.classList.toggle("plein", plein);
-    const actif = ONGLETS.some(([k]) => k === vue) ? vue : "accueil";
+    const actif = ONGLETS.some(([k]) => k === vue) ? vue : vue === "sortie" ? null : "accueil";
     nav.innerHTML = ONGLETS.map(([k, l]) => `<button type="button" data-go="#/${k}" class="${actif === k ? "actif" : ""}"${actif === k ? ' aria-current="page"' : ""}>${ic(k, 21)}${l}</button>`).join("");
     let html;
     if (vue === "bilan" && s) { document.body.classList.add("feuille-ouverte"); html = bilanHTML(s); }
