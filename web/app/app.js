@@ -1092,9 +1092,13 @@
     const m = etat.sorties.find((x) => String(x.id) === String(idSaisie)), s = etat.sorties.find((x) => String(x.id) === String(idMontre));
     if (!m || !s) return false;
     const patch = mergedRunPatch({ painRatings: m.ratings, notes: m.notes }, { painRatings: s.ratings, notes: s.notes });
+    // 27/12 (Omar) : une course de la montre arrivée sans distance (Whoop seule, sans GPS) prend celle de la saisie à la main,
+    // au lieu de la perdre ; quand la montre a une distance, c'est la sienne qui compte.
+    const km = !(s.dist > 0) && m.dist > 0;
+    if (km) patch.distance_km = m.dist;
     if (Object.keys(patch).length && (await Donnees.majSortie(idMontre, patch)).error) return false;
     if ((await Donnees.supprimerSortie(idSaisie)).error) return false;
-    garder(CLES.fusions, [...lire(CLES.fusions, []), { label: U.dateCourte(m.ts) }].slice(-5));
+    garder(CLES.fusions, [...lire(CLES.fusions, []), { label: U.dateCourte(m.ts), km }].slice(-5));
     return true;
   }
   async function fusionnerSaisies() {
@@ -1104,7 +1108,7 @@
     return change;
   }
   function cartesActionHTML() {
-    let h = lire(CLES.fusions, []).map((n) => `<div class="verdict-box" style="background:var(--surface)"><span class="vi" style="background:var(--control);color:var(--text)">${ic("actualiser", 14)}</span><span style="flex:1">On a remplacé ta saisie du ${esc(n.label)} par la course reçue d'Apple Santé. Ton ressenti est gardé.</span><button type="button" class="rond petit" data-action="fusions-vues" aria-label="Fermer">${ic("fermer", 14)}</button></div>`).join("");
+    let h = lire(CLES.fusions, []).map((n) => `<div class="verdict-box" style="background:var(--surface)"><span class="vi" style="background:var(--control);color:var(--text)">${ic("actualiser", 14)}</span><span style="flex:1">On a remplacé ta saisie du ${esc(n.label)} par la course reçue d'Apple Santé. ${n.km ? "Ton ressenti et ta distance sont gardés." : "Ton ressenti est gardé."}</span><button type="button" class="rond petit" data-action="fusions-vues" aria-label="Fermer">${ic("fermer", 14)}</button></div>`).join("");
     const q = matchManualRuns(pourFusion(), lire(CLES.pasMeme, [])).ask[0];
     const m = q && etat.sorties.find((x) => String(x.id) === String(q.manualId)), s = q && etat.sorties.find((x) => String(x.id) === String(q.syncedId));
     if (m && s) {
