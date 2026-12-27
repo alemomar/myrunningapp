@@ -40,7 +40,7 @@ window.__appels = []; window.__ecrit = null;
 <script src="../logic.js?v=116"></script>
 <script src="reglages.js?v=1"></script>
 <script src="donnees.js?v=4"></script>
-<script src="calculs.js?v=7"></script>
+<script src="calculs.js?v=8"></script>
 <script>
 (async () => {
   const res = [];
@@ -341,6 +341,12 @@ window.__appels = []; window.__ecrit = null;
   const ivS = Calc.intervallesMontre(sL);
   ok(ivS && ivS.nWork === 4 && ivS.lignes.map((l) => l.type[0]).join("") === "ewrwrwrwrc" && Math.abs(ivS.lignes[1].dist - 240 / 290) < 0.001 && ivS.lignes[3].n === 2 && !Calc.intervallesMontre(sB),
     "Intervalles : échauffement, 4 Work numérotés, récups et retour au calme (" + (ivS ? ivS.lignes.map((l) => l.type[0]).join("") : "rien") + "), distance = durée ÷ allure ; rien sans intervalles");
+
+  // 27/12 (Omar) : l'efficience cardiaque par type de séance, en mètres par battement (vitesse ÷ cœur). Facile : toute la
+  // sortie ; Seuil : le Work (ici les moments au cœur en zone 4 ou plus, faute d'intervalles).
+  const effT = Calc.efficiences([ef1, sS1], z, defs), mpb = (a, f) => 60000 / (a * f);
+  ok(effT.ef.length === 1 && Math.abs(effT.ef[0].v - mpb(ef1.allure, ef1.fc)) < 0.001 && effT.seuil.length === 1 && effT.seuil[0].v > 0 && effT.tempo.length === 0 && effT.frac.length === 0,
+    "Efficience : un point par séance de son type, en mètres par battement (facile " + effT.ef.map((p) => p.v.toFixed(2)).join() + ", seuil " + effT.seuil.map((p) => p.v.toFixed(2)).join() + ")");
 
   const nOk = res.filter((r) => r.ok).length, nKo = res.length - nOk;
   document.getElementById("bilan").innerHTML = `<b class="${nKo ? "ko" : "ok"}">${nOk} passés, ${nKo} échoués</b>`;

@@ -1011,6 +1011,25 @@
       <section class="carte"><div class="carte-tete"><h2>${nouveau("Allure × régularité")}</h2>${info("croisements")}</div>${regu}</section>
       <section class="carte"><div class="carte-tete"><h2>${nouveau("Allure × ressenti")}</h2>${info("croisements")}</div>${ress}</section>`;
   }
+  // Ton efficience cardiaque (27/12, demande d'Omar : « l'allure divisée par le cœur, par type de séance ») : ta vitesse divisée
+  // par ton cœur, en mètres par battement, un type à la fois (Facile, Tempo, Seuil, Fractionné), un point par séance.
+  function efficienceHTML(now, mois) {
+    const eff = memo("eff", () => Calc.efficiences(etat.courses, etat.zones, defsZones())), sel = etat.effSel || "ef", n = NIV[sel];
+    const debut = now - mois * Calc.MOIS_J * JOUR, dans = (eff[sel] || []).filter((p) => p.ts > debut && p.ts <= now);
+    const fmt = (v) => v.toFixed(2).replace(".", ","), coul = U.couleurEffort(sel);
+    const choix = ["ef", "tempo", "seuil", "frac"].map((k) => `<button type="button" data-eff-sel="${k}" class="${k === sel ? "actif" : ""}" aria-pressed="${k === sel}">${esc(NIV[k].nom)}</button>`).join("");
+    let corps = `<div class="txt2" style="font-size:14.5px">Pas de ${esc(n.de)} au cœur fiable sur ${mois} mois.</div>`;
+    if (dans.length) {
+      const tri = dans.map((p) => p.v).sort((a, b) => a - b), val = tri.length % 2 ? tri[(tri.length - 1) / 2] : (tri[tri.length / 2 - 1] + tri[tri.length / 2]) / 2;
+      const pct = dans.length >= 2 ? Math.round((dans[dans.length - 1].v - dans[0].v) / dans[0].v * 100) : null, depuis = `depuis le ${U.jourMois(dans[0].ts)}`;
+      const [txt, cls] = pct == null ? ["1 séance", "gris"] : pct === 0 ? [`stable ${depuis}`, "gris"] : pct > 0 ? [`+${pct} % ${depuis}`, "citron"] : [`−${-pct} % ${depuis}`, "gris"];
+      const courbe = dans.length >= 2 ? U.dessinCourbe(dans, { couleur: coul, fmt, padMin: 0.03, axe: "dates", h: 104, label: "Ton efficience cardiaque", parDate: [dans[0].ts, now] }).svg
+        : `<div class="cap">Ta courbe apparaît dès ta 2e séance.</div>`;
+      corps = `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px">${U.num(fmt(val), "m / battement", "n46")}<span class="pastille-e ${cls}">${esc(txt)}</span></div>${courbe}`;
+    }
+    return `<section class="carte"><div class="carte-tete"><span class="ta-tete" style="--c:${coul};color:var(--text);font-size:16px"><i></i>Ton efficience cardiaque</span>${info("efficience")}</div>
+      <div class="puces-choix">${choix}</div>${corps}</section>`;
+  }
   function progressionCoeur(now, mois) {
     const fm = fcMax(), fr = fcRepos();
     let zones = `<div class="txt2">Renseigne ta FC max ou ton âge pour voir tes zones.</div>`;
@@ -1042,6 +1061,7 @@
       <section class="carte"><div class="carte-tete"><span class="ta-tete" style="--c:#C6F432;color:var(--text);font-size:16px"><i></i>Ton cœur en sortie facile</span>${info("coeur-facile")}</div>
         ${valCm != null ? `<div style="display:flex;align-items:flex-end;justify-content:space-between">${U.num(Math.round(valCm), "bpm", "n52")}<b class="${ecartBpm == null || Math.abs(ecartBpm) < 2 ? "gris" : ecartBpm > 0 ? "citron" : "violet"}" style="font-size:13.5px">${ecartBpm == null || Math.abs(ecartBpm) < 2 ? `stable ${suffixeCourbe(cC, mois)}` : `${Math.abs(ecartBpm)} bpm ${ecartBpm > 0 ? "de moins" : "de plus"} ${suffixeCourbe(cC, mois)}`}</b></div>` : ""}
         ${cC.svg}<div class="txt2" style="font-size:14.5px">À allure égale, un cœur qui baisse veut dire que tu progresses.</div></section>
+      ${efficienceHTML(now, mois)}
       ${derivePossible ? `<section class="carte"><div class="carte-tete"><b style="font-size:16px">Dérive cardiaque</b>${info("derive")}</div>
         ${valDer != null ? `<div style="display:flex;align-items:flex-end;justify-content:space-between">${U.num(Math.round(valDer), "%", "n52")}<b class="${valDer < R.repereDerivePct ? "citron" : "violet"}" style="font-size:13.5px">${valDer < R.repereDerivePct ? `stable · sous ${R.repereDerivePct} %` : `au-dessus de ${R.repereDerivePct} %`}</b></div>` : ""}
         ${cD.svg}<div class="txt2" style="font-size:14.5px">Combien ton cœur monte en fin de sortie facile. Sous ${R.repereDerivePct} % : ton endurance tient.</div></section>` : ""}
@@ -1326,6 +1346,7 @@
     "allure-facile": ["Ton allure facile", "Chaque sortie facile est ramenée à ton cœur habituel en facile : on voit si tu cours plus vite pour le même effort. La valeur : tes 4 dernières semaines. La courbe : un point par mois (par semaine sur 3 mois) sur la période choisie, pointillé = ton point de départ."],
     efforts: ["Tes allures par effort", "Chaque allure reprend les séances que tu as classées dans ce type. Tempo : l'allure de leurs moments au tempo (cœur en zone 3 ou plus). Seuil : l'allure de leurs moments de seuil (cœur en zone 4 ou 5). Fractionné : l'allure de tes blocs d'effort."],
     croisements: ["Les croisements", "Allure × régularité : ton allure facile les semaines où tu cours 2 fois ou plus, face aux semaines à une sortie. Allure × ressenti : comment tu ressens tes sorties faciles, d'un mois à l'autre."],
+    efficience: ["Ton efficience cardiaque", "Ta vitesse divisée par ton cœur : les mètres que tu parcours à chaque battement. Plus c'est haut, plus tu es efficace. Sortie facile : toute la sortie (au moins 3 km). Tempo, Seuil, Fractionné : tes blocs Work (les intervalles de ta montre, sinon les moments où ton cœur est dans la zone). Un point par séance."],
     "coeur-facile": ["Ton cœur en sortie facile", "Le cœur moyen de tes sorties faciles au cœur fiable. Courbe : un point par mois (par semaine sur 3 mois)."],
     derive: ["La dérive cardiaque", "De combien ton cœur monte entre la 1re et la 2e moitié d'une sortie facile d'au moins 40 min à allure régulière. Sous 5 % : ton endurance tient."],
     "sorties-faciles": ["Tes sorties faciles", `Tes 6 dernières sorties faciles au cœur fiable, et la part de leur temps en zones 1-2. Vraiment facile : ${R.idealZones["Sortie facile"].minPct} % ou plus.`],
@@ -1464,6 +1485,7 @@
     const rp = t.closest("[data-replie]"); if (rp) { const k = rp.getAttribute("data-replie"); etat.plis = { ...etat.plis, [k]: estReplie(k) ? 0 : 1 }; garder(CLES.plis, etat.plis); rendre(true); return; }
     // Ton niveau (13a) : la tuile touchée passe en grand ; 1, 2 ou 3 mois de courbe.
     const nv = t.closest("[data-niv-sel]"); if (nv) { etat.nivSel = nv.getAttribute("data-niv-sel"); rendre(true); return; }
+    const es = t.closest("[data-eff-sel]"); if (es) { etat.effSel = es.getAttribute("data-eff-sel"); rendre(true); return; }
     const np = t.closest("[data-niv-per]"); if (np) { etat.nivPer = Number(np.getAttribute("data-niv-per")); rendre(true); return; }
     const pe = t.closest("[data-periode]"); if (pe) { etat.periode = Number(pe.getAttribute("data-periode")); rendre(true); return; }
     const mo = t.closest("[data-montre]"); if (mo) { majGoals({ equipement: mo.getAttribute("data-montre") }, "Enregistré.").then(() => rendre(true)); return; }

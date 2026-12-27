@@ -532,12 +532,13 @@ const Calc = (() => {
       const k = zc(x.hr), b = blocs[blocs.length - 1];
       if (b && b.k === k && x.t - b.fin <= 30) { b.pts.push(x); b.fin = x.t; } else blocs.push({ k, debut: x.t, fin: x.t, pts: [x] });
     });
-    const o = [0, 1, 2, 3, 4].map(() => ({ sec: 0, m: 0 }));
+    const o = [0, 1, 2, 3, 4].map(() => ({ sec: 0, m: 0, h: 0 }));
     blocs.forEach((b) => {
       if (b.fin - b.debut < r.effortBlocMinSec) return;
-      b.pts.forEach((x) => { if (x.t - b.debut >= r.effortRetardSec) { o[b.k].sec += x.dt; o[b.k].m += x.m; } });
+      b.pts.forEach((x) => { if (x.t - b.debut >= r.effortRetardSec) { o[b.k].sec += x.dt; o[b.k].m += x.m; o[b.k].h += x.hr * x.dt; } });
     });
-    return o.map((a) => ({ sec: a.sec, allure: a.m > 0 ? a.sec / (a.m / 1000) : null }));
+    // fc (27/12) : le cœur moyen sur ces mêmes moments, pour l'efficience cardiaque.
+    return o.map((a) => ({ sec: a.sec, allure: a.m > 0 ? a.sec / (a.m / 1000) : null, fc: a.sec > 0 ? a.h / a.sec : null }));
   }
   // Allure de travail d'une séance (26/11 pour le Seuil, 12/12 pour le Tempo, décisions d'Omar : « uniquement les moments de
   // seuil », jamais l'allure moyenne) : les blocs où le cœur est dans la zone k+1 ou au-dessus (Tempo : zone 3, Seuil : zone 4),
@@ -567,6 +568,30 @@ const Calc = (() => {
         type: work ? "work" : i === 0 ? "echauffement" : i === tours.length - 1 ? "calme" : "recup", n: work ? ++nWork : null };
     });
     return nWork ? { lignes, nWork } : null;
+  }
+  // Le Work d'une séance et le cœur pendant ce Work : les intervalles de la montre (cœur moyen des tours Work, pondéré par leur
+  // durée), sinon les moments où le cœur est dans la zone k+1 ou au-dessus (mêmes blocs qu'allureTravail).
+  function travailEtCoeur(s, z, defs, k, reg) {
+    const iv = intervallesMontre(s), w = iv ? iv.lignes.filter((l) => l.type === "work" && l.fc) : [], dur = w.reduce((a, l) => a + l.dur, 0);
+    if (dur > 0) return { allure: allureWorkMontre(s), fc: w.reduce((a, l) => a + l.fc * l.dur, 0) / dur };
+    if (!defs || defs.length <= k) return null;
+    const a = allureParEffort(s, z, defs.slice(0, k).concat([{ ...defs[k], max: Infinity }]), reg);
+    return a && a[k].sec > 0 && a[k].allure && a[k].fc ? { allure: a[k].allure, fc: a[k].fc } : null;
+  }
+  // Efficience cardiaque (27/12, demande d'Omar : « l'allure divisée par le cœur, par type de séance ») : une mesure par séance,
+  // en mètres parcourus à chaque battement (vitesse ÷ cœur : plus haut, mieux c'est). Facile : toute la sortie (au moins 3 km,
+  // cœur moyen juste, comme l'efficience de l'ancienne app) ; Tempo, Seuil, Fractionné : le Work (travailEtCoeur).
+  const EFF_TYPES = { ef: [["EF", "Long"], 1], tempo: [["Tempo"], 2], seuil: [["Seuil"], 3], frac: [["Fractionné"], 3] };
+  function efficiences(sorties, z, defs, reg) {
+    const r = reg || REGLAGES, mpb = (allure, fc) => 60000 / (allure * fc), out = {};
+    Object.entries(EFF_TYPES).forEach(([cle, [types, k]]) => {
+      out[cle] = sorties.filter((s) => estCourse(s) && types.includes(s.type)).map((s) => {
+        if (cle === "ef") return s.dist >= EFFICIENCY_MIN_KM && coeurMoyenOk(s, r) && s.fc && s.allure ? { ts: s.ts, v: mpb(s.allure, s.fc) } : null;
+        const t = travailEtCoeur(s, z, defs, k, r);
+        return t ? { ts: s.ts, v: mpb(t.allure, t.fc) } : null;
+      }).filter(Boolean);
+    });
+    return out;
   }
   function allureTravail(s, z, defs, k, reg) {
     if (!defs || defs.length <= k) return null;
@@ -1097,5 +1122,5 @@ const Calc = (() => {
     // Révisions du 2 nov.
     positionKm,
     // Retours d'Omar du 26/11 et du 22/12
-    sansDoublons, allureWorkMontre, intervallesMontre };
+    sansDoublons, allureWorkMontre, intervallesMontre, efficiences };
 })();
