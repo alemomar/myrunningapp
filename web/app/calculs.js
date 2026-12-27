@@ -551,6 +551,23 @@ const Calc = (() => {
     const ip = s.lapMarkers && s.lapMarkers.length > 1 ? computeIntervalPacesFromLaps(s.pace, s.lapMarkers) : null;
     return ip && ip.work ? ip.work : null;
   }
+  // Intervalles de la montre (22/12, demande d'Omar : « comme l'écran Intervals de Forme ») : une ligne par tour d'une séance
+  // programmée. Work = les tours plus rapides que le milieu des tours de durée comparable (la règle de l'allure Work), sinon
+  // échauffement (le 1er), retour au calme (le dernier) ou récup. Distance = durée ÷ allure (allure exacte d'Apple Santé).
+  function intervallesMontre(s) {
+    if (!s.lapMarkers || s.lapMarkers.length < 2) return null;
+    const tours = s.lapMarkers.map((m) => ({ debut: m.start, fin: m.end, dur: m.end - m.start, allure: m.pace })).filter((t) => t.dur > 0 && t.allure > 0);
+    if (tours.length < 2) return null;
+    const dm = med(tours.map((t) => t.dur)), comparables = tours.filter((t) => t.dur >= dm / 2.5 && t.dur <= dm * 2.5);
+    const ref = comparables.length >= 2 ? comparables : tours, milieu = med(ref.map((t) => t.allure));
+    let nWork = 0;
+    const lignes = tours.map((t, i) => {
+      const work = ref.includes(t) && t.allure < milieu, fcs = (s.hr || []).filter((p) => p.t >= t.debut && p.t < t.fin && p.hr).map((p) => p.hr);
+      return { ...t, dist: t.dur / t.allure, fc: fcs.length ? Math.round(fcs.reduce((a, v) => a + v, 0) / fcs.length) : null,
+        type: work ? "work" : i === 0 ? "echauffement" : i === tours.length - 1 ? "calme" : "recup", n: work ? ++nWork : null };
+    });
+    return nWork ? { lignes, nWork } : null;
+  }
   function allureTravail(s, z, defs, k, reg) {
     if (!defs || defs.length <= k) return null;
     const a = allureParEffort(s, z, defs.slice(0, k).concat([{ ...defs[k], max: Infinity }]), reg);
@@ -1080,5 +1097,5 @@ const Calc = (() => {
     // Révisions du 2 nov.
     positionKm,
     // Retours d'Omar du 26/11 et du 22/12
-    sansDoublons, allureWorkMontre };
+    sansDoublons, allureWorkMontre, intervallesMontre };
 })();

@@ -40,7 +40,7 @@ window.__appels = []; window.__ecrit = null;
 <script src="../logic.js?v=116"></script>
 <script src="reglages.js?v=1"></script>
 <script src="donnees.js?v=4"></script>
-<script src="calculs.js?v=6"></script>
+<script src="calculs.js?v=7"></script>
 <script>
 (async () => {
   const res = [];
@@ -336,6 +336,11 @@ window.__appels = []; window.__ecrit = null;
   const eSL = Calc.alluresParEffort([sL], NOW, 3, z, defs).find((e) => e.cle === "seuil");
   ok(Math.abs(Calc.allureWorkMontre(sL) - 291.5) <= 1 && eSL.points.length === 1 && eSL.points[0].v === Calc.allureWorkMontre(sL) && Calc.allureWorkMontre(sB) === null,
     "Seuil avec les intervalles de la montre : l'allure Work des blocs (" + fmtKmPace(Calc.allureWorkMontre(sL)) + "), sans échauffement ni retour au calme ; sans intervalles, rien (le cœur prend le relais)");
+
+  // 22/12 (Omar) : les intervalles de la montre, une ligne chacun (échauffement, Work 1…4, récups, retour au calme).
+  const ivS = Calc.intervallesMontre(sL);
+  ok(ivS && ivS.nWork === 4 && ivS.lignes.map((l) => l.type[0]).join("") === "ewrwrwrwrc" && Math.abs(ivS.lignes[1].dist - 240 / 290) < 0.001 && ivS.lignes[3].n === 2 && !Calc.intervallesMontre(sB),
+    "Intervalles : échauffement, 4 Work numérotés, récups et retour au calme (" + (ivS ? ivS.lignes.map((l) => l.type[0]).join("") : "rien") + "), distance = durée ÷ allure ; rien sans intervalles");
 
   const nOk = res.filter((r) => r.ok).length, nKo = res.length - nOk;
   document.getElementById("bilan").innerHTML = `<b class="${nKo ? "ko" : "ok"}">${nOk} passés, ${nKo} échoués</b>`;

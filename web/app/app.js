@@ -786,7 +786,7 @@
         <div class="det-3">${col(fmtDur(s.dur), "", "durée")}${col(U.allure(s.allure), "/km", "allure", sousAllure)}${s.fc ? col(Math.round(s.fc), "bpm", "cœur moy.", sousCoeur) : ""}</div></section>`;
     // 26/11 (retour d'Omar) : le cœur (courbe et zones) tout de suite sous les chiffres, puis l'allure par km ; le type et le
     // ressenti passent en bas.
-    if (!manuel) h += coeurCarte(s, v, lib, pd, ks) + allureParKmHTML(s, lib, ks);
+    if (!manuel) h += coeurCarte(s, v, lib, pd, ks) + intervallesHTML(s) + allureParKmHTML(s, lib, ks);
     else h += `<div class="cap" style="padding:0 4px">Saisie à la main : pas de courbe, de zones ni d'allure par km. Le bilan s'appuie sur ton allure.</div>`;
     h += `<div class="reglages">${reglageLigne(`data-feuille="type" data-id="${esc(s.id)}" aria-label="Changer le type de cette sortie"`, "Type de sortie", `<i style="background:${U.couleurType(lib)}"></i>${esc(nomType(lib))}`, "Changer")}
         ${reglageLigne(`data-feuille="ressenti" data-id="${esc(s.id)}" aria-label="${res != null ? "Changer" : "Noter"} ton ressenti"`, "Ressenti", res != null ? `${res}/10 · ${esc(cran.mot)}` : "", res != null ? "Changer" : `<span class="citron">Noter</span>`)}</div>`;
@@ -825,6 +825,17 @@
     }
     return `<section class="carte"><div class="carte-tete"><h2>Cœur</h2>${info("coeur")}</div>${U.courbeCoeur(s, defs, ks)}
       <div class="fc-boite">${cases.join("")}</div>${zones}</section>`;
+  }
+  // Tes intervalles (22/12, demande d'Omar) : seulement pour une séance programmée sur la montre (échauffement, Work, récup…),
+  // une ligne par intervalle, les Work en avant et leur allure moyenne en tête.
+  function intervallesHTML(s) {
+    const iv = Calc.intervallesMontre(s); if (!iv) return "";
+    const NOM = { echauffement: "Échauffement", recup: "Récup", calme: "Retour au calme" }, work = Calc.allureWorkMontre(s);
+    const dist = (km) => (km >= 1 ? `${U.kmTxt(km)} km` : `${Math.round(km * 1000)} m`);
+    const tete = `<div class="iv iv-tete"><span></span><span>Dist.</span><span>Temps</span><span>Allure</span><span>${s.hr ? "Cœur" : ""}</span></div>`;
+    const rows = iv.lignes.map((l) => `<div class="iv${l.type === "work" ? " work" : ""}"><span><i></i>${l.type === "work" ? `Work ${l.n}` : NOM[l.type]}</span><span>${dist(l.dist)}</span><span>${fmtDur(l.dur)}</span><span class="a">${fmtKmPace(l.allure)}</span><span>${l.fc || ""}</span></div>`).join("");
+    return `<section class="carte" style="gap:8px"><span class="sur">Tes intervalles</span>
+      ${work ? `<div class="txt2" style="font-size:14px">${iv.nWork} blocs Work · <b style="color:var(--text)">${fmtKmPace(work)}</b>/km en moyenne</div>` : ""}<div>${tete}${rows}</div></section>`;
   }
   // Allure par km (24a) : une ligne par km (barre, allure, cœur), le plus rapide en citron, le bout final en contour ; plus
   // d'encadré de verdict. En bas, la cadence moyenne de la sortie avec son repère.
