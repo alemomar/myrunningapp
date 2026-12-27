@@ -212,13 +212,13 @@ const UI = (() => {
       ${axe}</svg>`;
     return { svg, debut: vals[0].v, fin: vals[vals.length - 1].v, depuis: serie[0].ts, finTs: vals[vals.length - 1].ts };
   }
-  // Courbe de Progression : tes mesures une à une → un point par mois (par semaine sur 3 mois), puis le dessin.
-  // o : { fin (maintenant), mois (3, 6, 12), min (mesures par point à la semaine, comme Ton niveau ; 1 par mois suffit),
-  // finValeur (la valeur en grand, pour que le bout de la courbe soit ce chiffre) }.
+  // Courbe de Progression. o : { fin (maintenant), mois (3, 6, 12), et les options du dessin }.
+  // 27/12 (Omar : « même allure facile, je veux voir tous les points ») : les courbes de Progression montrent chaque séance de
+  // la période, à sa date, au lieu d'une moyenne par semaine ou par mois.
   function courbe(points, o) {
-    const so = { min: o.mois <= 3 ? o.min : 1 };
-    if ("finValeur" in o) so.fin = o.finValeur;
-    return dessinCourbe(Calc.serieCourbe(points, o.fin, o.mois, o.mois <= 3 ? "semaine" : "mois", so), { ...o, axe: "mois" });
+    const debut = o.fin - o.mois * Calc.MOIS_J * 86400000;
+    const pts = points.filter((p) => p && p.v != null && !Number.isNaN(p.v) && p.ts > debut && p.ts <= o.fin).sort((a, b) => a.ts - b.ts);
+    return dessinCourbe(pts, { ...o, axe: "dates", parDate: pts.length ? [pts[0].ts, o.fin] : null });
   }
 
   /* ---------- Courbe du cœur d'une sortie, sur les bandes de zones (26a, révisions du 2 nov.) ----------

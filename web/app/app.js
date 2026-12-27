@@ -945,6 +945,15 @@
   /* =================== Progression (6) =================== */
   const MOIS_J = 30.44;
   // L'écart d'une courbe (départ → arrivée) et sa période : « en 12 mois », ou « depuis janvier » si tes sorties commencent après.
+  // 27/12 : avec un point par séance, l'écart compare la valeur du milieu de tes 4 premières semaines de la période à la valeur
+  // en grand, plutôt que la 1re et la dernière séance (une seule séance faussait tout : « 1 min 27 s plus vite » en facile).
+  const ecartPeriode = (points, now, mois, valeur, rapideEnHaut) => {
+    const debut = now - mois * MOIS_J * JOUR, dans = points.filter((p) => p.v != null && p.ts > debut && p.ts <= now).sort((a, b) => a.ts - b.ts);
+    if (valeur == null || dans.length < 2) return null;
+    const v = dans.filter((p) => p.ts <= dans[0].ts + 28 * JOUR).map((p) => p.v).sort((a, b) => a - b);
+    const m = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+    return Math.round(rapideEnHaut ? m - valeur : valeur - m);
+  };
   const ecartCourbe = (c, rapideEnHaut) => (c.debut == null ? null : Math.round(rapideEnHaut ? c.debut - c.fin : c.fin - c.debut));
   const suffixeCourbe = (c, mois) => (c.depuis > maintenant() - mois * MOIS_J * JOUR + 21 * JOUR ? `depuis ${U.MOIS[new Date(c.depuis).getMonth()]}` : `en ${mois} mois`);
   const pastilleEcart = (e, mois, suffixe) => { const m = U.ecartMots(e, suffixe || `en ${mois} mois`); return `<span class="etiquette" style="height:auto;min-height:26px;padding:4px 10px;border-radius:12px;line-height:1.3;text-align:right;font-size:12.5px;font-weight:700;${m.cls === "citron" ? "background:var(--accent-soft);color:var(--accent)" : m.cls === "violet" ? "background:var(--attention-bg);color:var(--attention-text)" : ""}">${esc(m.txt)}</span>`; };
@@ -965,7 +974,7 @@
     if (rp.etat === "bientot") facile = `<div class="lead">Encore ${rp.manque} ${rp.manque > 1 ? "sorties faciles" : "sortie facile"} sur 4 semaines pour mesurer ton allure de départ.</div>`;
     else {
       const c = U.courbe(rp.points, { fin: now, mois, min: 2, finValeur: rp.valeur, couleur: "#C6F432", rapideEnHaut: true, fmt: (v) => fmtKmPace(v), padMin: 6, label: "Ton allure facile" });
-      facile = `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px">${U.num(fmtKmPace(rp.valeur), "/km", "n52")}<div style="text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end">${c.debut != null ? pastilleEcart(ecartCourbe(c, true), mois, suffixeCourbe(c, mois)) : pastilleEcart(rp.ecart, mois)}${rp.modeCoeur ? `<span class="cap">à cœur égal · ${rp.fcRef} bpm</span>` : ""}</div></div>${c.svg}`;
+      facile = `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px">${U.num(fmtKmPace(rp.valeur), "/km", "n52")}<div style="text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end">${c.debut != null ? pastilleEcart(ecartPeriode(rp.points, now, mois, rp.valeur, true), mois, suffixeCourbe(c, mois)) : pastilleEcart(rp.ecart, mois)}${rp.modeCoeur ? `<span class="cap">à cœur égal · ${rp.fcRef} bpm</span>` : ""}</div></div>${c.svg}`;
     }
     const obj = o ? `<div class="filet"></div><div style="display:flex;align-items:center;gap:10px;font-size:14.5px">${ic("drapeau", 17)}<span class="txt2" style="flex:1">Ton objectif <b style="color:var(--text)">${esc(o.label)}</b></span>${o.allure ? `<span class="txt2">${fmtKmPace(o.allure)}/km</span>` : ""}</div>` : "";
     // Tes allures par effort : Tempo, Seuil, Fractionné (le Facile est « Ton allure facile », Q2).
@@ -981,10 +990,11 @@
       const c = c0 && c0.debut != null ? c0 : null;
       let bas;
       if (c) bas = c.svg;
-      else if (dans.length) bas = `<div class="txt2" style="font-size:14px">Ta courbe démarre avec ${mois <= 3 ? "une 2e semaine" : "un 2e mois"} de mesures.</div>`;
+      else if (dans.length) bas = `<div class="txt2" style="font-size:14px">Ta courbe apparaît dès ta 2e séance.</div>`;
       else bas = `<div class="txt2" style="font-size:14px">${nonMesure(e.cle) ? texteNonMesure(e.cle) : e.cle !== "frac" && !defs ? "Renseigne ta FC max ou ton âge pour lire l'effort au cœur." : `Pas de ${quoi} sur ${mois} mois.`}</div>`;
       // 29/10 (retour d'Omar) : un bloc bien distinct par type d'allure, construit comme « Ton allure facile ».
-      const ec = c ? ecartCourbe(c, true) : e.ecart, suf = c ? suffixeCourbe(c, mois) : null;
+      const valE = e.maintenant != null ? e.maintenant : c ? c.fin : dernier ? dernier.v : null;
+      const ec = c ? ecartPeriode(pts, now, mois, valE, true) : e.ecart, suf = c ? suffixeCourbe(c, mois) : null;
       const titre = { tempo: "Ton allure au tempo", seuil: "Ton allure au seuil", frac: "Ton allure en fractionné" }[e.cle];
       // Sans valeur des 4 dernières semaines : le chiffre en grand = le bout de la courbe, et depuis quand il n'y a plus rien.
       const grand = e.maintenant != null ? fmtKmPace(e.maintenant) : c ? fmtKmPace(c.fin) : dernier ? fmtKmPace(dernier.v) : null;
@@ -1053,10 +1063,10 @@
     const tousDer = etat.courses.filter((s) => s.type === "EF" || s.type === "Long").map((s) => ({ ts: s.ts, v: Calc.derive(s) })).filter((p) => p.v != null);
     const cC = U.courbe(tousCm, { fin: now, mois, couleur: "#F2F3F0", fmt: (v) => String(Math.round(v)), padMin: 3, label: "Ton cœur en sortie facile", vide: "Pas encore de sortie facile au cœur fiable sur la période." });
     const cD = U.courbe(tousDer, { fin: now, mois, couleur: "#F2F3F0", fmt: (v) => `${Math.round(v)} %`, padMin: 1.5, repere: { v: R.repereDerivePct, label: `${R.repereDerivePct} %` }, label: "Dérive cardiaque", vide: "Pas encore de sortie facile de 40 min ou plus sur la période." });
-    const ecartBpm = cC.debut != null ? Math.round(cC.debut - cC.fin) : null;
     const sf = fm ? Calc.sortiesFacilesZones(etat.courses, now, fm.valeur, fr) : [], vraies = sf.filter((x) => x.vraiment).length;
-    // La valeur en grand = tes 4 dernières semaines = le bout de la courbe (même chiffre des deux côtés).
-    const valCm = cC.fin ?? cm.maintenant, valDer = cD.fin ?? der.maintenant;
+    // 27/12 : la courbe montre chaque séance ; la valeur en grand reste tes 4 dernières semaines (sinon ta dernière séance).
+    const valCm = cm.maintenant ?? cC.fin, valDer = der.maintenant ?? cD.fin;
+    const ecartBpm = cC.debut != null ? ecartPeriode(tousCm, now, mois, valCm, true) : null;
     return `<section class="carte"><div class="carte-tete"><h2>Temps par zone cardio</h2>${info("coeur")}</div>${zones}</section>
       <section class="carte"><div class="carte-tete"><span class="ta-tete" style="--c:#C6F432;color:var(--text);font-size:16px"><i></i>Ton cœur en sortie facile</span>${info("coeur-facile")}</div>
         ${valCm != null ? `<div style="display:flex;align-items:flex-end;justify-content:space-between">${U.num(Math.round(valCm), "bpm", "n52")}<b class="${ecartBpm == null || Math.abs(ecartBpm) < 2 ? "gris" : ecartBpm > 0 ? "citron" : "violet"}" style="font-size:13.5px">${ecartBpm == null || Math.abs(ecartBpm) < 2 ? `stable ${suffixeCourbe(cC, mois)}` : `${Math.abs(ecartBpm)} bpm ${ecartBpm > 0 ? "de moins" : "de plus"} ${suffixeCourbe(cC, mois)}`}</b></div>` : ""}
@@ -1088,7 +1098,7 @@
     const cad = Calc.indicateurDansLeTemps(etat.courses, now, mois, Calc.cadence);
     const tousCad = etat.courses.filter((s) => s.type === "EF" || s.type === "Long").map((s) => ({ ts: s.ts, v: Calc.cadence(s) })).filter((p) => p.v != null);
     const cC = U.courbe(tousCad, { fin: now, mois, couleur: "#F2F3F0", fmt: (v) => String(Math.round(v)), padMin: 3, repere: { v: R.repereCadence, label: String(R.repereCadence) }, label: "Cadence", vide: "Pas de cadence mesurée sur tes sorties faciles de la période." });
-    const valCad = cC.fin ?? cad.maintenant, ecCad = cC.debut != null ? Math.round(cC.fin - cC.debut) : null;
+    const valCad = cad.maintenant ?? cC.fin, ecCad = cC.debut != null ? ecartPeriode(tousCad, now, mois, valCad, false) : null;
     const recs = Calc.records(etat.sorties);
     return `<section class="carte"><div class="carte-tete"><h2>Volume par mois</h2></div><div style="display:flex;align-items:flex-end;justify-content:space-between">${U.num(U.kmTxt(dernier.km), "km", "n52")}${d != null ? `<b class="${d >= 0 ? "citron" : "gris"}" style="font-size:13.5px">${d >= 0 ? "+" : "−"}${U.kmTxt(Math.abs(d))} km vs ${U.MOIS_C[new Date(avant.debut).getMonth()]}</b>` : ""}</div>${barres}</section>
       <section class="carte" id="graphe-regularite"><div class="carte-tete"><h2>Régularité</h2></div>
@@ -1343,11 +1353,11 @@
   const INFOS = {
     bilan: ["Comment on fait ton bilan", "On compare ton cœur sur les passages à la même allure, sur tes 6 dernières semaines (12 s'il le faut). Sans cœur fiable : ton allure et ton ressenti. Rien à comparer : la sortie devient ton point de départ."],
     coeur: ["Tes zones cardio", null],
-    "allure-facile": ["Ton allure facile", "Chaque sortie facile est ramenée à ton cœur habituel en facile : on voit si tu cours plus vite pour le même effort. La valeur : tes 4 dernières semaines. La courbe : un point par mois (par semaine sur 3 mois) sur la période choisie, pointillé = ton point de départ."],
+    "allure-facile": ["Ton allure facile", "Chaque sortie facile est ramenée à ton cœur habituel en facile : on voit si tu cours plus vite pour le même effort. La valeur : tes 4 dernières semaines. La courbe : un point par sortie facile sur la période choisie, pointillé = ton point de départ."],
     efforts: ["Tes allures par effort", "Chaque allure reprend les séances que tu as classées dans ce type. Tempo : l'allure de leurs moments au tempo (cœur en zone 3 ou plus). Seuil : l'allure de leurs moments de seuil (cœur en zone 4 ou 5). Fractionné : l'allure de tes blocs d'effort."],
     croisements: ["Les croisements", "Allure × régularité : ton allure facile les semaines où tu cours 2 fois ou plus, face aux semaines à une sortie. Allure × ressenti : comment tu ressens tes sorties faciles, d'un mois à l'autre."],
     efficience: ["Ton efficience cardiaque", "Ta vitesse divisée par ton cœur : les mètres que tu parcours à chaque battement. Plus c'est haut, plus tu es efficace. Sortie facile : toute la sortie (au moins 3 km). Tempo, Seuil, Fractionné : tes blocs Work (les intervalles de ta montre, sinon les moments où ton cœur est dans la zone). Un point par séance."],
-    "coeur-facile": ["Ton cœur en sortie facile", "Le cœur moyen de tes sorties faciles au cœur fiable. Courbe : un point par mois (par semaine sur 3 mois)."],
+    "coeur-facile": ["Ton cœur en sortie facile", "Le cœur moyen de tes sorties faciles au cœur fiable. La valeur : tes 4 dernières semaines. Courbe : un point par sortie."],
     derive: ["La dérive cardiaque", "De combien ton cœur monte entre la 1re et la 2e moitié d'une sortie facile d'au moins 40 min à allure régulière. Sous 5 % : ton endurance tient."],
     "sorties-faciles": ["Tes sorties faciles", `Tes 6 dernières sorties faciles au cœur fiable, et la part de leur temps en zones 1-2. Vraiment facile : ${R.idealZones["Sortie facile"].minPct} % ou plus.`],
     repos: ["Ton cœur au repos", "La valeur de ton profil (Profil › Ton cœur). Bientôt lue chaque matin sur ta montre, avec une prochaine version de l'app iPhone."],
